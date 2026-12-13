@@ -33,6 +33,7 @@ export function supportsSlot(item, id) {
   if (isAmmunition(item)) return false;
   if (item.type === "weapon") return ["main", "off", "secondary", "holster"].includes(id);
   if (item.type === "shield") return id === "off";
+  if (item.type === "gear" && id === "holster") return true;
   return (item.type === "armor" || item.type === "gear" && (item.system.equippable || id === "backpack" || isUtilitySlot(id) || ACCESSORY_SLOTS.includes(id))) &&
     SLOTS.some(slot => slot.id === id) && !["main", "off", "secondary", "holster"].includes(id);
 }
@@ -58,7 +59,8 @@ export function containerRules(item, placement) {
   const slot = placement?.kind === "slot" ? placement.id : null;
   const compatible = compatibleSlots(item);
   const automatic = isUtilitySlot(slot) || slot === "backpack";
-  const configurable = item.type === "armor" || item.type === "gear" && (compatible.includes("backpack") || compatible.some(isUtilitySlot));
+  const configurable = item.type === "armor" || item.type === "gear" &&
+    (compatible.includes("backpack") || compatible.includes("holster") || compatible.some(isUtilitySlot));
   const enabled = slot !== "head" && (automatic || configurable && raw?.enabled === true);
   return { enabled, types: raw?.types ?? [], maxQuantity: raw?.maxQuantity ?? null };
 }

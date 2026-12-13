@@ -2,7 +2,7 @@
   "id": "dominion-aetherics-sheet",
   "title": "Dominion Aetherics Sheet",
   "description": "Optional SWADE 5.1.0 character and NPC sheets with the Active Aether Power graph and a separate Improved Sheet for equipment, backpacks and personal storage.",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "authors": [{ "name": "Umutcan Oruğ", "url": "https://github.com/UmutcanOrug" }],
   "compatibility": { "minimum": "13", "verified": "13.351", "maximum": "13" },
   "relationships": {
@@ -11,13 +11,16 @@
   },
   "esmodules": ["scripts/main.js"],
   "styles": ["styles/aetherics.css", "styles/improved-gear.css"],
+  "packs": [
+    { "name": "starter-gear", "label": "Dominion Gear", "path": "packs/starter-gear", "type": "Item", "system": "swade" }
+  ],
   "languages": [
     { "lang": "en", "name": "English", "path": "lang/en.json" },
     { "lang": "tr", "name": "Türkçe", "path": "lang/tr.json" }
   ],
   "url": "https://github.com/UmutcanOrug/dominion-aetherics-sheet",
   "manifest": "https://github.com/UmutcanOrug/dominion-aetherics-sheet/releases/latest/download/module.json",
-  "download": "https://github.com/UmutcanOrug/dominion-aetherics-sheet/releases/download/v0.6.3/module.zip",
+  "download": "https://github.com/UmutcanOrug/dominion-aetherics-sheet/releases/download/v0.6.4/module.zip",
   "bugs": "https://github.com/UmutcanOrug/dominion-aetherics-sheet/issues",
   "license": "LICENSE",
   "readme": "README.md"

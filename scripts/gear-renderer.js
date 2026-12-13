@@ -4,7 +4,7 @@ import { EQUIP, FORMER_BACKPACK, SLOTS, UNASSIGNED, compatibleSlots, containerRu
 import { applyGearSuggestions, importGear, moveGear, planGearMove, saveGearArt, storeLegacyGear, suggestLegacyGear } from "./services/inventory-placement.js";
 import { chooseQuantity, configureGear, editGearFraming, editStorage, removeContainer } from "./apps/gear-dialogs.js";
 
-export const DEFAULT_GEAR_ART = `${ROOT}/assets/default_image.jpg`;
+export const DEFAULT_GEAR_ART = `${ROOT}/assets/new_default.jpg`;
 function slotTip(item, label) {
   const text = [`${label} · ${item.name} × ${quantity(item)}`];
   if (item.system.damage) text.push(`${item.system.damage} · ${game.i18n.localize("SWADE.Ap")} ${item.system.ap ?? 0}`);
@@ -56,7 +56,7 @@ export class GearRenderer {
     });
     const slotData = SLOTS.map(slot => {
       const item = items.get(slots.get(slot.id));
-      const carrier = item && isUtilitySlot(slot.id);
+      const carrier = item && (isUtilitySlot(slot.id) || slot.id === "holster" && containerRules(item, placements.get(item.id)).enabled);
       const tooltip = item && slotTip(item, slotLabel(slot.id));
       return { ...slot, name: slotLabel(slot.id), gm, carrier,
         reserved: slot.id === "off" && items.get(slots.get("main"))?.system.equipStatus === EQUIP.TWO_HANDS,

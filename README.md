@@ -2,7 +2,7 @@
 
 Foundry VTT V13 / **SWADE tam olarak 5.1.0** için isteğe bağlı karakter ve NPC kağıdı. Normal NPC ve NPC Wild Card desteklenir. Powers sekmesinde dört seviyeli **Active Aether** sütunları ve sağda güçler bulunur. Resmi SWADE kağıtlarını kaldırmaz, varsayılan yapmaz ve sistem dosyalarını değiştirmez.
 
-**v0.6.3** ile **Dominion Improved Sheet** takılı taşıyıcıları Gear sekmesinin sağında gösterir. Backpack bölümü çanta takılınca açılır ve taşıyıcı kapasiteleri eşya adediyle ayarlanır. Hedef Foundry V13 Build 351 ve SWADE 5.1.0'dır. Canlı Foundry/Forge kabul testi bekliyor.
+**v0.6.4**, **Dominion Gear** compendium’ına Holster, Backpack, Ammunition Pouch ve Belt ekler. **Dominion Improved Sheet** Gear sekmesinde yeni varsayılan karakter görselini kullanır. Hedef Foundry V13 Build 351 ve SWADE 5.1.0'dır. Canlı Foundry/Forge kabul testi bekliyor.
 
 ## Kurulum ve yeni karakterde deneme
 
@@ -30,7 +30,9 @@ Manuel kurulum: release'teki `module.zip` dosyasını `Data/modules/dominion-aet
 
 ## Dominion Improved Sheet ile eşya yönetimi
 
-**Sheet Configuration → Dominion Improved Sheet → Gear** yolunu açın. Ekipman yuvaları tam boy karakter görselinin çevresinde, takılı kemer, kese ve diğer taşıyıcıların içerikleri sağda yer alır. Takılı sırt çantası, kişisel depolar ve SWADE'nin kendi kategorileri aşağıdadır. Üstteki görsel düğmesi Foundry/Forge dosya seçicisini açar. Özel görsel seçmediğinizde paketle gelen `default_image.jpg` görünür. Sıfırlama düğmesi bu görseli geri getirir.
+**Sheet Configuration → Dominion Improved Sheet → Gear** yolunu açın. Ekipman yuvaları tam boy karakter görselinin çevresinde, takılı kemer, kese ve diğer taşıyıcıların içerikleri sağda yer alır. Takılı sırt çantası, kişisel depolar ve SWADE'nin kendi kategorileri aşağıdadır. Üstteki görsel düğmesi Foundry/Forge dosya seçicisini açar. Özel görsel seçmediğinizde paketle gelen `new_default.jpg` görünür. Sıfırlama düğmesi bu görseli geri getirir.
+
+**Compendium Packs → Dominion Gear** paketini açıp hazır eşyaları Gear sekmesindeki ilgili yuvalara sürükleyin. Backpack 12, Ammunition Pouch 6, Belt 4 eşya alır. Holster tek silah taşır. Şablonların ikonları Foundry'nin kendi `icons/` dizininden gelir. GM, aktarılan eşyanın kapasitesini kağıttaki ayar düğmesinden düzenleyebilir.
 
 - GM, eşya satırındaki ayar ikonuyla uyumlu yuvaları, iki elli silah kullanımını, taşıma özelliğini ve isteğe bağlı kategori ve eşya adedi sınırını ayarlar. Dört adetlik bir yığın dört yer kullanır. İç içe taşıyıcıların içeriği kendi kapasitesinden düşer. Adet alanını boş bırakırsanız kapasite sınırsızdır.
 - İkonu ilgili yuvaya veya taşıyıcının başlığına sürükleyin. Yığınlarda taşınacak adedi seçin. Yuvada içerik kabul eden bir taşıyıcı yoksa yeni ekipman takmak için mevcut eşyayı önce başka bir konuma taşıyın. Kılıf ve ikincil yuvadaki silahlar SWADE'de Carried olur. Ana el ve diğer el, SWADE'nin kendi kuşanma durumlarını kullanır.

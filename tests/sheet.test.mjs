@@ -6,7 +6,7 @@ import Handlebars from "handlebars";
 import { Actor, Power, setup, configure } from "./helpers.mjs";
 import { DEFAULT_ICON, ID } from "../scripts/constants.js";
 import { imagePath } from "../scripts/images.js";
-import { GearActor, makeGear } from "./gear-fixture.mjs";
+import { GearActor, GearItem, makeGear } from "./gear-fixture.mjs";
 import { moveGear, saveGearArt, saveStorage } from "../scripts/services/inventory-placement.js";
 import { EQUIP, FORMER_BACKPACK, gearSnapshot } from "../scripts/services/gear-state.js";
 
@@ -167,7 +167,7 @@ test("Improved shows Backpack when a Misc bag is equipped and lets old gear move
   assert.equal(root.querySelector(".da-gear-backpack"), null);
   assert.ok(root.querySelector('.da-gear-former-backpack [data-item-id="Rifle"]'));
   assert.equal(root.querySelector('[data-gear-drop="backpack"]'), null);
-  const defaultArt = "modules/dominion-aetherics-sheet/assets/default_image.jpg";
+  const defaultArt = "modules/dominion-aetherics-sheet/assets/new_default.jpg";
   assert.equal(root.querySelector("[data-gear-body]").getAttribute("src"), defaultArt);
   globalThis.CONFIG = { Item: { documentClass: { fromDropData: async data => data.document } } };
   await sheet._onDropItem({ target: root.querySelector('[data-gear-slot="backpack"]') }, { document: bag });
@@ -209,6 +209,40 @@ test("dropping gear on an occupied carrier slot uses its contents without taking
   assert.ok(section.querySelector('[data-item-id="Tool"]'));
   assert.equal(next.querySelectorAll('[data-item-id="Tool"]').length, 1);
   assert.equal(gearSnapshot(actor).slots.get("belt"), belt.id);
+  await sheet.close();
+});
+
+test("starter gear imports into its configured slots and a worn holster holds one weapon", async () => {
+  const { actor, rifle, other, Improved, data } = await gearSheetFixture();
+  const sources = JSON.parse(await fs.readFile("pack-sources/starter-gear.json", "utf8"));
+  const sheet = new Improved(actor);
+  const [initial] = await sheet._renderInner(data());
+  sheet.activateListeners([initial]);
+  globalThis.CONFIG = { Item: { documentClass: { fromDropData: async payload => payload.document } } };
+  const capacities = { holster: 1, backpack: 12, pouch: 6, belt: 4 };
+
+  for (const source of sources) {
+    const [slot] = source.flags[ID].gear.config.slots;
+    const item = new GearItem(null, source._id, source.type, source);
+    const [added] = await sheet._onDropItem({ target: initial.querySelector(`[data-gear-slot="${slot}"]`) }, { document: item });
+    assert.equal(gearSnapshot(actor).slots.get(slot), added.id);
+    assert.match(added.img, /^icons\//);
+    assert.equal(added.system.equipStatus, EQUIP.CARRIED);
+    assert.equal(added.getFlag(ID, "gear").config.container.maxQuantity, capacities[slot]);
+    assert.equal(item.getFlag(ID, "gear").placement, undefined);
+  }
+
+  const [root] = await sheet._renderInner(data());
+  sheet.activateListeners([root]);
+  const holster = root.querySelector('[data-gear-slot="holster"]');
+  const holsterId = gearSnapshot(actor).slots.get("holster");
+  assert.ok(root.querySelector(`.da-gear-worn [data-gear-details="container:${holsterId}"]`));
+  assert.equal(holster.dataset.gearDrop, "container");
+  await sheet._onDropItem({ target: holster }, { document: rifle });
+  assert.equal(rifle.system.equipStatus, EQUIP.CARRIED);
+  assert.deepEqual(gearSnapshot(actor).placements.get(rifle.id), { kind: "container", id: holsterId });
+  await assert.rejects(moveGear(actor, other.id, { kind: "container", id: holsterId }), /GearQuantityLimit/);
+  await assert.rejects(moveGear(actor, "Magazines", { kind: "container", id: holsterId }), /GearWrongCategory/);
   await sheet.close();
 });
 

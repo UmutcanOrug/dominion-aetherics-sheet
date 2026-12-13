@@ -1,0 +1,70 @@
+[
+  {
+    "_id": "DominionHolster1",
+    "name": "Holster",
+    "type": "gear",
+    "img": "icons/weapons/guns/gun-pistol-brown.webp",
+    "system": {
+      "description": "<p>Equip in the Holster slot. Holds one weapon.</p>",
+      "quantity": 1,
+      "weight": 0.5,
+      "equipStatus": 0,
+      "equippable": false,
+      "isAmmo": false
+    },
+    "flags": { "dominion-aetherics-sheet": { "gear": { "config": {
+      "slots": ["holster"], "container": { "enabled": true, "types": ["weapon"], "maxQuantity": 1 }
+    } } } }
+  },
+  {
+    "_id": "DominionBackpack",
+    "name": "Backpack",
+    "type": "gear",
+    "img": "icons/containers/bags/pack-leather-brown.webp",
+    "system": {
+      "description": "<p>Equip in the Backpack slot. Holds up to 12 items.</p>",
+      "quantity": 1,
+      "weight": 2,
+      "equipStatus": 0,
+      "equippable": false,
+      "isAmmo": false
+    },
+    "flags": { "dominion-aetherics-sheet": { "gear": { "config": {
+      "slots": ["backpack"], "container": { "enabled": true, "types": [], "maxQuantity": 12 }
+    } } } }
+  },
+  {
+    "_id": "DominionAmmoPch1",
+    "name": "Ammunition Pouch",
+    "type": "gear",
+    "img": "icons/containers/bags/pouch-simple-brown.webp",
+    "system": {
+      "description": "<p>Equip in the Ammunition Pouch slot. Holds up to six Misc or Consumable items.</p>",
+      "quantity": 1,
+      "weight": 0.5,
+      "equipStatus": 0,
+      "equippable": false,
+      "isAmmo": false
+    },
+    "flags": { "dominion-aetherics-sheet": { "gear": { "config": {
+      "slots": ["pouch"], "container": { "enabled": true, "types": ["gear", "consumable"], "maxQuantity": 6 }
+    } } } }
+  },
+  {
+    "_id": "DominionGearBelt",
+    "name": "Belt",
+    "type": "gear",
+    "img": "icons/equipment/waist/belt-leather-brown.webp",
+    "system": {
+      "description": "<p>Equip in the Belt slot. Holds up to four Misc or Consumable items.</p>",
+      "quantity": 1,
+      "weight": 1,
+      "equipStatus": 0,
+      "equippable": false,
+      "isAmmo": false
+    },
+    "flags": { "dominion-aetherics-sheet": { "gear": { "config": {
+      "slots": ["belt"], "container": { "enabled": true, "types": ["gear", "consumable"], "maxQuantity": 4 }
+    } } } }
+  }
+]

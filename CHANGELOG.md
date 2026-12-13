@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.4 — 2026-12-13
+
+- Use `new_default.jpg` as the Improved Sheet's default Gear artwork.
+- Bundle the Dominion Gear Item compendium with configured Holster, Backpack, Ammunition Pouch and Belt templates using Foundry core icons.
+- Let a configured Misc holster hold a carried weapon from the Holster slot.
+
 ## 0.6.3 — 2026-12-13
 
 - Show worn containers together in the right Gear panel. Belts and ammunition pouches open automatically. Move old helmet contents to a recovery list under Unassigned Gear.
