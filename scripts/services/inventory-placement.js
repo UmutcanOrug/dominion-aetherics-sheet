@@ -1,5 +1,5 @@
 import { ID, assertActor, assertGM, queueFor, safeImage, t } from "../constants.js";
-import { EQUIP, GEAR_FLAG, GEAR_TYPES, SLOTS, UNASSIGNED, childrenOf, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isGear, itemWeight, quantity, rawChildren, slotState, storageList } from "./gear-state.js";
+import { BACKPACK, EQUIP, GEAR_FLAG, GEAR_TYPES, SLOTS, UNASSIGNED, childrenOf, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isGear, itemWeight, quantity, rawChildren, slotState, storageList } from "./gear-state.js";
 
 const queues = new WeakMap();
 const change = (actor, operation) => {
@@ -8,7 +8,7 @@ const change = (actor, operation) => {
 };
 const fail = (key, data) => { throw new Error(t(key, data)); };
 const placementPath = `${GEAR_FLAG}.placement`;
-const samePlace = (a, b) => a?.kind === b?.kind && (a.kind === "unassigned" || a.id === b.id);
+const samePlace = (a, b) => a?.kind === b.kind && (a.id ?? null) === (b.id ?? null);
 const placementData = p => ({ kind: p.kind, id: p.id ?? null });
 const readableItem = item => t("GearMissingItem", { name: item?.name ?? "" });
 
@@ -21,7 +21,7 @@ function getOwnedItem(actor, id) {
 function validateDestination(snapshot, item, destination, amount) {
   const { items, placements, slots, storages } = snapshot;
   const { kind, id } = destination;
-  if (kind === "unassigned") return;
+  if (kind === "unassigned" || kind === BACKPACK.kind) return;
   if (kind === "storage" && storages.some(storage => storage.id === id)) return;
   if (kind === "slot") {
     if (!compatibleSlots(item).includes(id) || amount !== 1) fail("GearIncompatibleSlot");
@@ -88,9 +88,10 @@ export function planGearMove(snapshot, item, destination, amount = quantity(item
     const p = placements.get(id);
     if (!p) return snapshot.items.get(id).system.equipStatus !== EQUIP.STORED;
     if (p.kind === "container") return carried(p.id);
-    return p.kind === "slot";
+    return p.kind === "slot" || p.kind === BACKPACK.kind;
   };
   let status = EQUIP.STORED;
+  if (destination.kind === BACKPACK.kind) status = EQUIP.CARRIED;
   if (destination.kind === "slot") status = slotState(item, destination.id);
   if (destination.kind === "container" && carried(destination.id)) status = EQUIP.CARRIED;
   const updates = [];
@@ -279,11 +280,15 @@ export function suggestLegacyGear(actor) {
       catch { /* Keep ambiguous or currently blocked native gear in review. */ }
     }
   }
-  const backpack = snapshot.slots.get("backpack");
-  if (backpack) for (const item of snapshot.legacy) {
-    if (item.id === backpack || item.system.equipStatus !== EQUIP.CARRIED || compatibleSlots(item).includes("backpack")) continue;
-    try { propose(item, { kind: "container", id: backpack }); }
-    catch { /* Keep gear that does not fit in its native state. */ }
+  const equippedBackpack = snapshot.slots.get("backpack");
+  for (const item of snapshot.legacy) {
+    if (item.id === equippedBackpack || item.system.equipStatus !== EQUIP.CARRIED || compatibleSlots(item).includes("backpack")) continue;
+    if (!Number.isSafeInteger(quantity(item)) || quantity(item) < 1) continue;
+    if (equippedBackpack) {
+      try { propose(item, { kind: "container", id: equippedBackpack }); continue; }
+      catch { /* The built-in Backpack can carry items outside the equipped pack's limits. */ }
+    }
+    propose(item, BACKPACK);
   }
   return suggestions;
 }

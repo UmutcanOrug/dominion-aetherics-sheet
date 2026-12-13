@@ -28,6 +28,10 @@
     {{/if}}
   </div>
   {{/if}}
+  {{> gearContents}}
+</details>
+{{/inline}}
+{{#*inline "gearContents"}}
   <ul class="da-gear-contents">
     {{#each contents}}
     <li class="item da-gear-content" data-item-id="{{id}}" data-gear-search="{{name}}" style="--gear-depth:{{depth}}" {{#if nestedDrop}}data-gear-drop="container" data-gear-target="{{id}}"{{/if}}>
@@ -44,7 +48,6 @@
     </li>
     {{else}}<li class="da-gear-empty">{{#if drop}}{{localize "DA.GearDropContents"}}{{else}}{{localize "DA.GearNoContents"}}{{/if}}</li>{{/each}}
   </ul>
-</details>
 {{/inline}}
 
 <div class="da-gear-layout">
@@ -59,7 +62,7 @@
       </header>
       <div class="da-gear-doll">
         <ul class="da-gear-slots">{{#each slots}}{{#if left}}{{> gearSlot}}{{/if}}{{/each}}</ul>
-        <figure style="--gear-scale:{{framing.scale}}%;--gear-x:{{framing.x}}%;--gear-y:{{framing.y}}%"><img data-gear-body data-da-fallback-src="{{silhouette}}" draggable="false" src="{{body}}" alt="{{localize 'DA.GearBody'}}"></figure>
+        <figure style="--gear-scale:{{framing.scale}}%;--gear-x:{{framing.x}}%;--gear-y:{{framing.y}}%"><img data-gear-body data-da-fallback-src="{{defaultArt}}" draggable="false" src="{{body}}" alt="{{localize 'DA.GearBody'}}"></figure>
         <ul class="da-gear-slots">{{#each slots}}{{#unless left}}{{> gearSlot}}{{/unless}}{{/each}}</ul>
       </div>
     </section>
@@ -67,8 +70,12 @@
       {{#each armor}}{{> gearContainer}}{{else}}<p class="da-gear-empty">{{localize "DA.GearNoArmor"}}</p>{{/each}}
     </section>
   </div>
-  <section class="da-gear-panel"><header class="da-gear-heading"><h3>{{localize "DA.GearBackpack"}}</h3></header>
-    {{#if backpack}}{{> gearContainer backpack}}{{else}}<p class="da-gear-empty">{{localize "DA.GearNoBackpack"}}</p>{{/if}}
+  <section class="da-gear-panel">
+    <section class="da-gear-backpack" {{#if backpack.drop}}data-gear-drop="backpack"{{/if}}>
+      <header class="da-gear-heading"><h3>{{localize "DA.GearBackpack"}}</h3><small class="da-gear-meter">{{backpack.units}} {{localize "DA.GearUnits"}} · {{backpack.weight}} {{backpack.weightUnit}}</small></header>
+      {{> gearContents backpack}}
+    </section>
+    {{#if equippedBackpack}}{{> gearContainer equippedBackpack}}{{/if}}
   </section>
   <section class="da-gear-panel"><header class="da-gear-heading"><h3>{{localize "DA.GearStorage"}}</h3></header>
     {{#if editable}}<button type="button" class="da-gear-new-storage" data-gear-action="new-storage"><i class="fa-solid fa-plus"></i> {{localize "DA.GearNewStorage"}}</button>{{/if}}

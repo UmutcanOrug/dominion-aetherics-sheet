@@ -12,6 +12,7 @@ export const SLOTS = [
   ["main", "GearMain", "hand-fist"], ["off", "GearOff", "hand"], ["secondary", "GearSecondary", "crosshairs"], ["holster", "GearHolster", "bullseye"]
 ].map(([id, label, icon], i) => ({ id, label, icon, left: i < 8 }));
 export const UNASSIGNED = Object.freeze({ kind: "unassigned" });
+export const BACKPACK = Object.freeze({ kind: "backpack", id: null });
 export const isGear = item => GEAR_TYPES.includes(item?.type) && Number.isInteger(item.system?.equipStatus);
 export const gearFlags = doc => doc.getFlag(ID, "gear") ?? {};
 export const quantity = item => Number(item.system.quantity);
@@ -74,6 +75,8 @@ export function gearSnapshot(actor) {
       placements.set(id, p);
     } else if ((p?.kind === "unassigned" || p?.kind === "storage" && storageIds.has(p.id)) && status === EQUIP.STORED) {
       placements.set(id, p);
+    } else if (p?.kind === BACKPACK.kind && status === EQUIP.CARRIED) {
+      placements.set(id, BACKPACK);
     } else if (p?.kind === "container" && items.has(p.id)) declared.set(id, p);
   }
   for (const [id, p] of declared) {

@@ -2,7 +2,7 @@
 
 Foundry VTT V13 / **SWADE tam olarak 5.1.0** için isteğe bağlı karakter ve NPC kağıdı. Normal NPC ve NPC Wild Card desteklenir. Powers sekmesinde dört seviyeli **Active Aether** sütunları ve sağda güçler bulunur. Resmi SWADE kağıtlarını kaldırmaz, varsayılan yapmaz ve sistem dosyalarını değiştirmez.
 
-**v0.6.0**, mevcut Dominion Aetherics Sheet'in yanına **Dominion Improved Sheet** seçeneğini ekler. Improved aynı Powers grafiğini kullanır ve Gear sekmesine tam boy portre, ekipman yuvaları, zırh cepleri, sırt çantası ve kişisel depolar ekler. Hedef Foundry V13 Build 351 ve SWADE 5.1.0'dır. Canlı Foundry/Forge kabul testi bekliyor.
+**v0.6.1** ile **Dominion Improved Sheet** hazır bir sırt çantası alanı ve varsayılan tam boy karakter görseliyle açılır. Improved aynı Powers grafiğini kullanır ve Gear sekmesinde ekipman yuvaları, zırh cepleri ve kişisel depolar sunar. Hedef Foundry V13 Build 351 ve SWADE 5.1.0'dır. Canlı Foundry/Forge kabul testi bekliyor.
 
 ## Kurulum ve yeni karakterde deneme
 
@@ -30,10 +30,11 @@ Manuel kurulum: release'teki `module.zip` dosyasını `Data/modules/dominion-aet
 
 ## Dominion Improved Sheet ile eşya yönetimi
 
-**Sheet Configuration → Dominion Improved Sheet → Gear** yolunu açın. Ekipman yuvaları tam boy karakter görselinin çevresinde, kuşanılmış zırhların içerikleri sağda yer alır. Çanta, kişisel depolar ve SWADE'nin kendi kategorileri aşağıdadır. Üstteki görsel düğmesi Foundry/Forge dosya seçicisini açar. Yanındaki çerçeveleme ve sıfırlama düğmeleri boyut, konum ve silüeti yönetir.
+**Sheet Configuration → Dominion Improved Sheet → Gear** yolunu açın. Ekipman yuvaları tam boy karakter görselinin çevresinde, kuşanılmış zırhların içerikleri sağda yer alır. Çanta, kişisel depolar ve SWADE'nin kendi kategorileri aşağıdadır. Üstteki görsel düğmesi Foundry/Forge dosya seçicisini açar. Özel görsel seçmediğinizde paketle gelen `default_image.jpg` görünür. Sıfırlama düğmesi bu görseli geri getirir.
 
 - GM, eşya satırındaki ayar ikonuyla uyumlu yuvaları, iki elli silah kullanımını, zırhın taşıma özelliğini ve isteğe bağlı kategori, ağırlık ve adet sınırlarını ayarlar. Örneğin yeleği Gövde'ye, keseyi Cephane Kesesi'ne, çantayı Sırt Çantası'na atayın. Çanta kapasitesinin boş değerleri sınırsızdır.
 - İkonu ilgili yuvaya veya taşıyıcının başlığına sürükleyin. Yığınlarda taşınacak adedi seçin. Dolu yuvada önce mevcut eşyayı başka bir konuma taşıyın. Kılıf ve ikincil yuvadaki silahlar SWADE'de Carried olur. Ana el ve diğer el, SWADE'nin kendi kuşanma durumlarını kullanır.
+- **Backpack** her Improved Sheet'te açık ve sınırsız bir taşıma alanıdır. Eşyaları doğrudan başlığın altına bırakabilirsiniz. İçeriği SWADE'de Carried sayılır. Kuşanılmış fiziksel bir çanta varsa kendi içeriği ve kapasitesi aynı başlığın altında ayrıca görünür.
 - **+ Yeni depo** ile örneğin *Train Storage* oluşturun. Depo veya dolu fiziksel taşıyıcı silinirken içeriği başka bir depoya ya da Atanmamış Eşyalar'a taşıyabilirsiniz. Yelek ve çantanın içeriği eşya taşındığında onunla kalır. Aktif taşıyıcıdaki içerik yük hesabına girer. Depo ve atanmamış eşyalar Stored durumuyla yük hesabından çıkar.
 - İlk açışta işaretli eski eşyalar mevcut SWADE durumlarını korur. **Önerilen yerleşimleri incele** seçeneği uygun eski ekipman ve çanta yerleşimlerini listeler. Alternatif olarak elle sürükleyin veya işaretli eşyaları Stored durumuna taşımayı onaylayın. Diğer kağıtlarda yapılan ve yerleşimle çelişen değişiklikler aynı gözden geçirme alanına düşer.
 

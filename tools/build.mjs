@@ -18,6 +18,7 @@ const unpacked=unzipSync(zip);
 assert.ok(unpacked["module.json"]);
 assert.ok(unpacked["assets/element.svg"], "Bundled fallback icon must be installable");
 assert.ok(unpacked["assets/body-silhouette.svg"], "The Gear silhouette must be installable");
+assert.ok(unpacked["assets/default_image.jpg"], "The default Gear character art must be installable");
 assert.equal(JSON.parse(new TextDecoder().decode(unpacked["module.json"])).id,"dominion-aetherics-sheet");
 for(const name of Object.keys(unpacked))assert.ok(!name.startsWith(".")&&!/node_modules|\.reference|package-lock|tests\//.test(name));
 await fs.mkdir("dist",{recursive:true});

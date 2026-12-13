@@ -7,8 +7,8 @@ import { Actor, Power, setup, configure } from "./helpers.mjs";
 import { DEFAULT_ICON, ID } from "../scripts/constants.js";
 import { imagePath } from "../scripts/images.js";
 import { GearActor, makeGear } from "./gear-fixture.mjs";
-import { moveGear, saveStorage } from "../scripts/services/inventory-placement.js";
-import { EQUIP, gearSnapshot } from "../scripts/services/gear-state.js";
+import { moveGear, saveGearArt, saveStorage } from "../scripts/services/inventory-placement.js";
+import { BACKPACK, EQUIP, gearSnapshot } from "../scripts/services/gear-state.js";
 
 const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>");
 globalThis.document = dom.window.document;
@@ -154,6 +154,32 @@ test("Improved drop entry moves local Gear once, imports external Gear once and 
   await improved._onDropItem({ target: root.querySelector('[data-tab="summary"] [data-other-module]') }, { document: outside });
   assert.equal(improved.nativeDrops, 1); assert.equal(gearSnapshot(actor).slots.get("main"), rifle.id);
   await improved.close();
+});
+
+test("Improved shows an always-open Backpack and the bundled art before any Actor setup", async () => {
+  const { actor, rifle, Improved, data } = await gearSheetFixture();
+  const sheet = new Improved(actor);
+  let [root] = await sheet._renderInner(data());
+  sheet.activateListeners([root]);
+  const zone = root.querySelector('section[data-gear-drop="backpack"]');
+  assert.ok(zone); assert.equal(zone.closest("details"), null);
+  assert.equal(root.querySelector('[data-gear-details="container:Backpack"]'), null);
+  const defaultArt = "modules/dominion-aetherics-sheet/assets/default_image.jpg";
+  assert.equal(root.querySelector("[data-gear-body]").getAttribute("src"), defaultArt);
+  globalThis.CONFIG = { Item: { documentClass: { fromDropData: async () => rifle } } };
+  await sheet._onDropItem({ target: zone }, {});
+  assert.equal(rifle.system.equipStatus, EQUIP.CARRIED);
+  assert.deepEqual(gearSnapshot(actor).placements.get(rifle.id), BACKPACK);
+  await saveGearArt(actor, "worlds/art/custom.jpg");
+  [root] = await sheet._renderInner(data()); sheet.activateListeners([root]);
+  const art = root.querySelector("[data-gear-body]");
+  assert.equal(art.getAttribute("src"), "worlds/art/custom.jpg");
+  art.dispatchEvent(new dom.window.Event("error"));
+  assert.equal(art.getAttribute("src"), defaultArt);
+  assert.equal(actor.img, "worlds/art/portrait.webp");
+  assert.equal(root.querySelectorAll('[data-gear-drop="backpack"] [data-item-id="Rifle"]').length, 1);
+  assert.equal(root.querySelector('[data-gear-native] [data-item-id="Rifle"]'), null);
+  await sheet.close();
 });
 
 test("uses actual distributed SWADE 5.1.0 template, keeps PP/add/header/other tabs unchanged", async () => {

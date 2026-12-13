@@ -1,10 +1,10 @@
 import { ROOT, report, t } from "./constants.js";
 import { imagePath } from "./images.js";
-import { EQUIP, SLOTS, UNASSIGNED, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isGear, itemWeight, quantity, rawChildren, slotLabel } from "./services/gear-state.js";
+import { BACKPACK, EQUIP, SLOTS, UNASSIGNED, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isGear, itemWeight, quantity, rawChildren, slotLabel } from "./services/gear-state.js";
 import { applyGearSuggestions, importGear, moveGear, planGearMove, saveGearArt, storeLegacyGear, suggestLegacyGear } from "./services/inventory-placement.js";
 import { chooseQuantity, configureGear, editGearFraming, editStorage, removeContainer } from "./apps/gear-dialogs.js";
 
-export const SILHOUETTE = `${ROOT}/assets/body-silhouette.svg`;
+export const DEFAULT_GEAR_ART = `${ROOT}/assets/default_image.jpg`;
 function slotTip(item, label) {
   const text = [`${label} · ${item.name} × ${quantity(item)}`];
   if (item.system.damage) text.push(`${item.system.damage} · ${game.i18n.localize("SWADE.Ap")} ${item.system.ap ?? 0}`);
@@ -36,7 +36,7 @@ export class GearRenderer {
       const units = contents.filter(child => storage || child.depth === 0).reduce((sum, child) => sum + quantity(items.get(child.id)), 0);
       const rules = item ? containerRules(item) : { enabled: true };
       return { id, key, kind, storage: !!storage, item: item ? itemData(item) : null,
-        name: item?.name ?? storage.name, image: item ? imagePath(item.img) : storage.icon,
+        name: item?.name ?? storage?.name, image: item ? imagePath(item.img) : storage?.icon,
         open: this.collapsed.get(key) !== true, editable, gm, drop: rules.enabled && editable,
         weight: number(containerWeight), units, weightUnit, maxWeight: rules.maxWeight == null ? "" : number(rules.maxWeight),
         maxQuantity: rules.maxQuantity == null ? "" : number(rules.maxQuantity),
@@ -52,12 +52,13 @@ export class GearRenderer {
       return (!p || p.kind === "unassigned" || p.kind === "slot" && item.type !== "armor" && p.id !== "backpack") && contentsOf(placements, "container", item.id).length;
     });
     const markup = await foundry.applications.handlebars.renderTemplate(`${ROOT}/templates/improved-gear.hbs`, {
-      editable, gm, body: image || SILHOUETTE, silhouette: SILHOUETTE, search: this.query,
+      editable, gm, body: image || DEFAULT_GEAR_ART, defaultArt: DEFAULT_GEAR_ART, search: this.query,
       framing: { scale: bound(framing?.scale, 50, 100), x: bound(framing?.x, 0, 50), y: bound(framing?.y, 0, 50) },
       slots: SLOTS.map(slot => ({ ...slot, name: slotLabel(slot.id), gm, reserved: slot.id === "off" && items.get(slots.get("main"))?.system.equipStatus === EQUIP.TWO_HANDS,
         item: slots.has(slot.id) ? { ...itemData(items.get(slots.get(slot.id))), tooltip: slotTip(items.get(slots.get(slot.id)), slotLabel(slot.id)) } : null })),
       armor: equipped.filter(({ slot, item }) => slot !== "backpack" && item.type === "armor").map(({ item }) => container("container", item.id, item)),
-      backpack: backpackId ? container("container", backpackId, items.get(backpackId)) : null,
+      backpack: container(BACKPACK.kind, BACKPACK.id),
+      equippedBackpack: backpackId ? container("container", backpackId, items.get(backpackId)) : null,
       storage: storages.map(storage => container("storage", storage.id, null, storage)),
       packed: packed.map(item => ({ ...container("container", item.id, item), drop: false })), legacy: legacy.length,
       legacyNames: legacy.map(item => item.name).join(", "), hasSuggestions: editable && legacy.length > 0 && suggestLegacyGear(actor).length > 0
@@ -104,7 +105,7 @@ export class GearRenderer {
       if (event.target.dataset.gearDetails) this.collapsed.set(event.target.dataset.gearDetails, !event.target.open);
     }, { ...options, capture: true });
     const art = root.querySelector("[data-gear-body]");
-    const fallback = () => { if (art.getAttribute("src") !== SILHOUETTE) art.setAttribute("src", SILHOUETTE); };
+    const fallback = () => { if (art.getAttribute("src") !== DEFAULT_GEAR_ART) art.setAttribute("src", DEFAULT_GEAR_ART); };
     art?.addEventListener("error", fallback, options);
     if (art?.complete && art.naturalWidth === 0) fallback();
     this.filter();
@@ -162,7 +163,9 @@ export class GearRenderer {
         const list = document.createElement("ul");
         for (const { item, destination } of suggestions) {
           const row = document.createElement("li");
-          const target = destination.kind === "slot" ? slotLabel(destination.id) : actor.items.get(destination.id).name;
+          let target = t("GearBackpack");
+          if (destination.kind === "slot") target = slotLabel(destination.id);
+          if (destination.kind === "container") target = actor.items.get(destination.id).name;
           row.textContent = `${item.name} → ${target}`; list.append(row);
         }
         if (await foundry.applications.api.DialogV2.confirm({ window: { title: t("GearSuggestions") }, content: list.outerHTML, modal: true, rejectClose: false, yes: { default: false }, no: { default: true } })) {
@@ -185,6 +188,7 @@ export class GearRenderer {
   destination(target) {
     const zone = target?.closest?.("[data-gear-drop]");
     if (!this.root?.contains(zone)) return null;
+    if (zone.dataset.gearDrop === BACKPACK.kind) return BACKPACK;
     return { kind: zone.dataset.gearDrop, id: zone.dataset.gearTarget };
   }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 — 2026-12-13
+
+- Give every Improved Sheet an always-open Backpack drop area. Its contents use SWADE's Carried state and equipped backpacks keep their own contents and capacities.
+- Bundle `default_image.jpg` as the default Gear character art. Restore it with the image reset control.
+
 ## 0.6.0 — 2026-12-13
 
 - Add the opt-in Dominion Improved Sheet for characters and NPCs with the existing Aetherics Powers graph and a dedicated Gear layout.
