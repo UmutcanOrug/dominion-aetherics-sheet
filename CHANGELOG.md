@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — 2026-12-13
+
+- Add the opt-in Dominion Improved Sheet for characters and NPCs with the existing Aetherics Powers graph and a dedicated Gear layout.
+- Add full-body artwork, 15 equipment slots, wearable Armor containers, Backpack contents, personal Storage and filtering above the native Gear categories.
+- Synchronize placement with SWADE 5.1.0 equipment states. Support split stacks, capacity limits, nested contents and safe rehoming on deletion.
+- Offer review and accepted placement suggestions for old Gear. Preserve native state on first opening and surface conflicts with external equipment changes for review.
+
 ## 0.5.2 — 2026-11-17
 
 - Make higher-level Actor Aether nodes clickable even with inactive prerequisites. Preview the complete required chain by name/level and ask before activating it with the target.

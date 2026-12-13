@@ -1,0 +1,87 @@
+{{#*inline "gearSlot"}}
+<li class="da-gear-slot {{#if item}}item{{/if}}" {{#if item}}data-item-id="{{item.id}}"{{/if}} {{#unless reserved}}data-gear-drop="slot" data-gear-target="{{id}}"{{/unless}}>
+  {{#if item}}
+    <button type="button" class="item-edit" title="{{item.tooltip}}" aria-label="{{item.tooltip}}"><img draggable="false" src="{{item.image}}" alt=""></button>
+  {{else}}
+    <span class="da-gear-empty-slot" title="{{#if reserved}}{{localize 'DA.GearBothHands'}}{{else}}{{name}}{{/if}}"><i class="fa-solid fa-{{#if reserved}}lock{{else}}{{icon}}{{/if}}" aria-hidden="true"></i></span>
+  {{/if}}
+  <small>{{name}}</small>
+  {{#if item}}{{#if gm}}<button type="button" class="da-gear-slot-config" data-gear-action="configure" title="{{localize 'DA.GearConfigureItem'}}" aria-label="{{localize 'DA.GearConfigureItem'}}"><i class="fa-solid fa-sliders"></i></button>{{/if}}{{/if}}
+</li>
+{{/inline}}
+{{#*inline "gearContainer"}}
+<details class="da-gear-container" data-gear-details="{{key}}" {{#if open}}open{{/if}} {{#if drop}}data-gear-drop="{{kind}}" data-gear-target="{{id}}"{{/if}}>
+  <summary>
+    {{#if image}}<img draggable="false" src="{{image}}" alt="">{{/if}}
+    <span class="da-gear-container-name"><strong>{{name}}</strong>{{#if armor}}<small>{{armor}}</small>{{/if}}</span>
+    <small class="da-gear-meter">{{units}}{{#if maxQuantity}} / {{maxQuantity}}{{/if}} {{localize "DA.GearUnits"}} · {{weight}}{{#if maxWeight}} / {{maxWeight}}{{/if}} {{weightUnit}}</small>
+  </summary>
+  {{#if editable}}
+  <div class="da-gear-controls">
+    {{#if storage}}
+      <button type="button" data-gear-action="edit-storage" data-id="{{id}}" title="{{localize 'DA.GearRenameStorage'}}" aria-label="{{localize 'DA.GearRenameStorage'}}"><i class="fa-solid fa-pen"></i></button>
+      <button type="button" data-gear-action="delete-storage" data-id="{{id}}" title="{{localize 'DA.GearDeleteStorage'}}" aria-label="{{localize 'DA.GearDeleteStorage'}}"><i class="fa-solid fa-trash"></i></button>
+    {{else}}
+      {{#if gm}}<button type="button" data-gear-action="configure" data-id="{{id}}" title="{{localize 'DA.GearConfigureItem'}}" aria-label="{{localize 'DA.GearConfigureItem'}}"><i class="fa-solid fa-sliders"></i></button>{{/if}}
+      <button type="button" data-gear-action="unassign" data-id="{{id}}" title="{{localize 'DA.GearToUnassigned'}}" aria-label="{{localize 'DA.GearToUnassigned'}}"><i class="fa-solid fa-arrow-down"></i></button>
+      <button type="button" data-gear-action="delete-item" data-id="{{id}}" title="{{localize 'DA.GearDeleteContainer'}}" aria-label="{{localize 'DA.GearDeleteContainer'}}"><i class="fa-solid fa-trash"></i></button>
+    {{/if}}
+  </div>
+  {{/if}}
+  <ul class="da-gear-contents">
+    {{#each contents}}
+    <li class="item da-gear-content" data-item-id="{{id}}" data-gear-search="{{name}}" style="--gear-depth:{{depth}}" {{#if nestedDrop}}data-gear-drop="container" data-gear-target="{{id}}"{{/if}}>
+      <button type="button" class="item-edit da-gear-item-icon" aria-label="{{localize 'DA.Edit'}} {{name}}" title="{{name}} × {{quantity}} · {{weight}} {{weightUnit}}"><img draggable="false" src="{{image}}" alt=""></button>
+      <span class="da-gear-item-name">{{name}} <small>× {{quantity}}</small></span><small>{{weight}} {{weightUnit}}</small>
+      {{#if editable}}<div class="da-gear-controls">
+        {{#if damage}}<button type="button" class="damage-roll rollable" title="{{localize 'SWADE.RollDamage'}}">{{damage}}</button>{{/if}}
+        {{#if consumable}}<button type="button" class="use-consumable" title="{{localize 'SWADE.ShowInChat'}}" aria-label="{{localize 'DA.GearUse'}}"><i class="fa-solid fa-flask"></i></button>{{/if}}
+        <button type="button" class="item-toggle" data-toggle="system.favorite" title="{{localize 'SWADE.Favorite'}}" aria-label="{{localize 'SWADE.Favorite'}}" aria-pressed="{{favorite}}"><i class="fa-solid fa-star"></i></button>
+        {{#if gm}}<button type="button" data-gear-action="configure" title="{{localize 'DA.GearConfigureItem'}}" aria-label="{{localize 'DA.GearConfigureItem'}}"><i class="fa-solid fa-sliders"></i></button>{{/if}}
+        <button type="button" data-gear-action="unassign" title="{{localize 'DA.GearToUnassigned'}}" aria-label="{{localize 'DA.GearToUnassigned'}}"><i class="fa-solid fa-arrow-down"></i></button>
+        <button type="button" data-gear-action="delete-item" title="{{localize 'SWADE.Del'}}" aria-label="{{localize 'SWADE.Del'}}"><i class="fa-solid fa-trash"></i></button>
+      </div>{{/if}}
+    </li>
+    {{else}}<li class="da-gear-empty">{{#if drop}}{{localize "DA.GearDropContents"}}{{else}}{{localize "DA.GearNoContents"}}{{/if}}</li>{{/each}}
+  </ul>
+</details>
+{{/inline}}
+
+<div class="da-gear-layout">
+  <div class="da-gear-top">
+    <section class="da-gear-panel">
+      <header class="da-gear-heading"><h3>{{localize "DA.GearEquipment"}}</h3>
+        {{#if editable}}<div class="da-gear-controls">
+          <button type="button" data-gear-action="body" title="{{localize 'DA.GearSetImage'}}" aria-label="{{localize 'DA.GearSetImage'}}"><i class="fa-solid fa-image"></i></button>
+          <button type="button" data-gear-action="frame-body" title="{{localize 'DA.GearImageFraming'}}" aria-label="{{localize 'DA.GearImageFraming'}}"><i class="fa-solid fa-arrows-up-down-left-right"></i></button>
+          <button type="button" data-gear-action="reset-body" title="{{localize 'DA.GearResetImage'}}" aria-label="{{localize 'DA.GearResetImage'}}"><i class="fa-solid fa-rotate-left"></i></button>
+        </div>{{/if}}
+      </header>
+      <div class="da-gear-doll">
+        <ul class="da-gear-slots">{{#each slots}}{{#if left}}{{> gearSlot}}{{/if}}{{/each}}</ul>
+        <figure style="--gear-scale:{{framing.scale}}%;--gear-x:{{framing.x}}%;--gear-y:{{framing.y}}%"><img data-gear-body data-da-fallback-src="{{silhouette}}" draggable="false" src="{{body}}" alt="{{localize 'DA.GearBody'}}"></figure>
+        <ul class="da-gear-slots">{{#each slots}}{{#unless left}}{{> gearSlot}}{{/unless}}{{/each}}</ul>
+      </div>
+    </section>
+    <section class="da-gear-panel"><header class="da-gear-heading"><h3>{{localize "DA.GearWornArmor"}}</h3></header>
+      {{#each armor}}{{> gearContainer}}{{else}}<p class="da-gear-empty">{{localize "DA.GearNoArmor"}}</p>{{/each}}
+    </section>
+  </div>
+  <section class="da-gear-panel"><header class="da-gear-heading"><h3>{{localize "DA.GearBackpack"}}</h3></header>
+    {{#if backpack}}{{> gearContainer backpack}}{{else}}<p class="da-gear-empty">{{localize "DA.GearNoBackpack"}}</p>{{/if}}
+  </section>
+  <section class="da-gear-panel"><header class="da-gear-heading"><h3>{{localize "DA.GearStorage"}}</h3></header>
+    {{#if editable}}<button type="button" class="da-gear-new-storage" data-gear-action="new-storage"><i class="fa-solid fa-plus"></i> {{localize "DA.GearNewStorage"}}</button>{{/if}}
+    {{#unless storage}}<p class="da-gear-empty">{{localize "DA.GearNoStorage"}}</p>{{/unless}}
+  </section>
+  {{#if storage}}<section class="da-gear-storages" aria-label="{{localize 'DA.GearStorage'}}">{{#each storage}}{{> gearContainer}}{{/each}}</section>{{/if}}
+  <section class="da-gear-panel da-gear-unassigned" data-gear-drop="unassigned">
+    <header class="da-gear-heading"><h3>{{localize "DA.GearUnassigned"}}</h3></header>
+    <label class="da-gear-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" data-gear-filter value="{{search}}" placeholder="{{localize 'DA.GearFilter'}}" aria-label="{{localize 'DA.GearFilter'}}"></label>
+    {{#if legacy}}<div class="da-gear-review"><p title="{{legacyNames}}">{{localize "DA.GearReviewHint"}}</p>
+      {{#if hasSuggestions}}<button type="button" data-gear-action="suggestions">{{localize "DA.GearSuggestions"}}</button>{{/if}}
+      {{#if editable}}<button type="button" data-gear-action="review">{{localize "DA.GearStoreReviewed"}}</button>{{/if}}
+    </div>{{/if}}
+    {{#each packed}}{{> gearContainer}}{{/each}}
+  </section>
+</div>

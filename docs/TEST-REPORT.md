@@ -1,12 +1,18 @@
-# v0.5.2 validation report
+# v0.6.0 validation report
 
-Date: 2026-11-17. Target: Foundry V13 Build 351, SWADE 5.1.0, swade-tools-fix 2.2.4, Forge hosting.
+Date: 2026-12-13. Target environment is Foundry V13 Build 351, SWADE 5.1.0, swade-tools-fix 2.2.4 and Forge hosting.
 
-## Executed
+## Improved Gear validation
+
+All 107 automated tests passed. The suite exercises both Dominion registrations, native defaults, the distributed Gear and Powers templates, separate Backpack and Armor inventories, the Item drop route, stack splitting and rollback, nested moves, capacity and cycle checks, safe storage/container deletion, existing Gear review, persistence and synthetic Actor isolation. The weight and effect tests execute SWADE's published `calcInventoryWeight()` and physical item update functions with stand-ins for Foundry documents and SWADE physical data models. The weight test checks the requested 28 lb total.
+
+The browser preview uses real module/SWADE templates, example Item data and a styling shim for the Foundry host. Wide and compact Gear layouts, the full-body fallback, magazine quantities, storage placement and the original Talion control were inspected. Live Forge Assets Library, core DragDrop dispatch, equipment effect application and other installed modules still need a live-world acceptance run.
+
+## Aetherics regression coverage
 
 0.5.2 adds confirmed activation of assigned prerequisite chains. Tests cover full AND chains, one feasible OR branch, existing active alternatives, missing direct/nested grants, removed/invalid definitions, cancel/close, one pending dialog, stale approval, grant revocation, selection limits, ownership and character/NPC/token isolation. The 0.5.1 scoped creation-row sizing fix remains in place.
 
-Node 24.22.1 automated tests: **91 passed, 0 failed**. Service tests use mocked Foundry documents/permissions. DOM tests render the actual distributed SWADE 5.1.0 Powers partial with Handlebars/jsdom, a mocked superclass and documents. DialogV2.confirm is a contract mock; the actual confirmation template is rendered and checked, including escaped names. Independent direct activations still queue normally while duplicate prerequisite dialogs are suppressed. The Tools contract test executes the real pinned `scripts/st.js` wrapper, mocking only imported dialog/roll boundaries. These tests do not execute a licensed Foundry server or all of SWADE Tools' runtime code.
+The 91 Aetherics regression tests are included in the current suite. Service tests use mocked Foundry documents and permissions. DOM tests render the distributed SWADE 5.1.0 Powers partial. The Tools contract test executes the pinned `scripts/st.js` wrapper with mocked dialog and roll boundaries.
 
 - Settings submenu registration, restricted GM access, shared world-library instance and absence of Actor context.
 - Full catalog regardless of assignments; native world Powers retain the separate right-hand area, with namespaced node keys for colliding IDs.

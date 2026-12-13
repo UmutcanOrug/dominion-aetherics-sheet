@@ -10,7 +10,7 @@ const hash=createHash("sha256").update(archive).digest("hex");
 const expected="df631eab4e09d6309d8ffe7a9966407c00ecd1b6c0a6987beab4e6bc51d157b3";
 if(hash!==expected)throw new Error(`SWADE v5.1.0 reference checksum changed: ${hash}`);
 const files=unzipSync(archive);
-for(const name of ["system.json","templates/actors/character/tabs/powers.hbs"]){
+for(const name of ["system.json","swade.js","templates/actors/character/tabs/powers.hbs","templates/actors/character/tabs/inventory.hbs","templates/actors/character/partials/charges-summary.hbs"]){
   if(!files[name])throw new Error(`Missing reference ${name}`);
   const destination=".reference/runtime/"+name;
   await fs.mkdir(destination.slice(0,destination.lastIndexOf("/")),{recursive:true});

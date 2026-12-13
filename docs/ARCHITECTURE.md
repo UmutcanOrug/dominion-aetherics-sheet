@@ -1,5 +1,15 @@
 # Integration evidence and architecture
 
+## Improved Gear (0.6.0)
+
+`DominionImprovedSheet` extends the registered `DominionActorSheet` without changing its ID. `GearRenderer` augments the installed ApplicationV1 Gear tab before SWADE binds its listeners. It retains the original header and filters native category rows by document ID after inserting the new layout. Native Item edit, reload, damage, favorite and creation workflows continue to use embedded SWADE Items. `_onDropItem` owns one route for physical items in Gear destinations and delegates other drops through SWADE.
+
+`flags.dominion-aetherics-sheet.gear` holds Actor artwork, framing and personal storage. The corresponding Item flag holds slot/container rules and one placement with a kind and ID. Derived snapshots respect the native status first when another sheet or macro changes it. Old native states stay readable in the review list. Explicit suggestions can attach a compatible slot or Backpack placement without a status change. The owner can also confirm a bulk move to Stored.
+
+`gear-state.js` maps SWADE 5.1.0 equipment constants and `inventory-placement.js` validates moves in an Actor-local queue. Descendants follow the carried or stored state of their root container. SWADE's physical item update and encumbrance logic handles effects and weight. Capacity totals are for container limits and display. Stored weight is excluded by `SwadeActor.calcInventoryWeight()`. Both that method and `EQUIP_STATE` are checked against the pinned distribution. NPC create defaults are corrected after native creation when needed. Split stacks carry forward SWADE and other module data. Items with grants, loaded ammo or children travel as a whole. Existing stacks are never merged by name.
+
+Container deletion moves contents first. A `preDeleteItem` check rejects deletion with remaining child references, including from the native Item menu. The Gear UI can move those children to Unassigned Gear or another personal storage. A synthetic Actor always uses its own embedded update methods. The Foundry [File Picker](https://foundryvtt.com/api/v13/classes/foundry.applications.apps.FilePicker.html) resolves body artwork. Gear dialogs use the [V13 DialogV2 API](https://foundryvtt.com/api/v13/classes/foundry.applications.api.DialogV2.html).
+
 ## Source examined
 
 No installed SWADE 5.1.0 system or live Foundry server was present in this workspace. The official exact-version source archive and the **actual distributed 5.1.0 runtime ZIP** are used as ignored test references. For 0.2.0 the user supplied screenshots and reported that the baseline graph works in their world. The user's current SWADE Tools Fix repository was also inspected through GitHub.

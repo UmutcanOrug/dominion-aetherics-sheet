@@ -34,4 +34,7 @@ jobs:
           if [ "$GITHUB_REF_NAME" = "v0.1.0" ]; then
             title="$title — Initial Alpha"
           fi
+          if [ "$GITHUB_REF_NAME" = "v0.6.0" ]; then
+            title="$title — Improved Gear & Equipment System"
+          fi
           gh release create "$GITHUB_REF_NAME" dist/module.json dist/module.zip dist/SHA256SUMS.txt --title "$title" --notes-file "docs/RELEASE-$GITHUB_REF_NAME.md" --latest

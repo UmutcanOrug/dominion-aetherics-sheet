@@ -1,0 +1,33 @@
+{{#if itemName}}<p><strong>{{itemName}}</strong></p>{{/if}}
+{{#if quantity}}
+  <div class="form-group"><label for="gear-quantity">{{localize "DA.GearMoveQuantity"}}</label><input id="gear-quantity" name="gearQuantity" type="number" min="1" max="{{maximum}}" step="1" value="{{maximum}}" required></div>
+{{/if}}
+{{#if storage}}
+  <div class="form-group"><label for="gear-storage-name">{{localize "DA.Name"}}</label><input id="gear-storage-name" name="gearName" value="{{existing.name}}" maxlength="100" required></div>
+  <div class="form-group"><label for="gear-storage-icon">{{localize "DA.GearIconOptional"}}</label><input id="gear-storage-icon" name="gearIcon" value="{{existing.icon}}" placeholder="icons/…"></div>
+{{/if}}
+{{#if framing}}
+  <div class="form-group"><label for="gear-image-scale">{{localize "DA.GearImageScale"}}</label><input id="gear-image-scale" name="gearImageScale" type="number" min="50" max="100" value="{{framing.scale}}" required></div>
+  <div class="form-group"><label for="gear-image-x">{{localize "DA.GearImageHorizontal"}}</label><input id="gear-image-x" name="gearImageX" type="number" min="0" max="100" value="{{framing.x}}" required></div>
+  <div class="form-group"><label for="gear-image-y">{{localize "DA.GearImageVertical"}}</label><input id="gear-image-y" name="gearImageY" type="number" min="0" max="100" value="{{framing.y}}" required></div>
+{{/if}}
+{{#if config}}
+  <fieldset><legend>{{localize "DA.GearSlots"}}</legend>
+    <p>{{localize "DA.GearConfigHint"}}</p>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem">
+    {{#each slots}}<label><input type="checkbox" data-gear-slot-choice value="{{id}}" {{checked selected}}> {{localize label}}</label>{{/each}}
+    </div>
+    {{#if weapon}}<label><input type="checkbox" name="gearTwoHands" {{checked twoHands}}> {{localize "SWADE.ItemEquipStatus.TwoHands"}}</label>{{/if}}
+  </fieldset>
+  {{#if capacity}}<fieldset><legend>{{localize "DA.GearCapacity"}}</legend>
+    {{#if armor}}<label><input type="checkbox" name="gearCanHold" {{checked rules.enabled}}> {{localize "DA.GearCanHold"}}</label>{{/if}}
+    <p>{{localize "DA.GearCategoryHint"}}</p>
+    {{#each types}}<label><input type="checkbox" data-gear-type-choice value="{{type}}" {{checked selected}}> {{localize (concat "TYPES.Item." type)}}</label>{{/each}}
+    <div class="form-group"><label for="gear-max-weight">{{localize "DA.GearMaxWeight"}}</label><input id="gear-max-weight" name="gearMaxWeight" type="number" min="0" step="any" value="{{rules.maxWeight}}"></div>
+    <div class="form-group"><label for="gear-max-qty">{{localize "DA.GearMaxQuantity"}}</label><input id="gear-max-qty" name="gearMaxQuantity" type="number" min="0" step="1" value="{{rules.maxQuantity}}"></div>
+  </fieldset>{{/if}}
+{{/if}}
+{{#if remove}}
+  <p>{{localize "DA.GearDeleteKeepContents"}}</p>
+  <div class="form-group"><label for="gear-destination">{{localize "DA.GearDestination"}}</label><select id="gear-destination" name="gearDestination"><option value="">{{localize "DA.GearUnassigned"}}</option>{{#each destinations}}<option value="{{id}}">{{name}}</option>{{/each}}</select></div>
+{{/if}}

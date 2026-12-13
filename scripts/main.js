@@ -10,6 +10,8 @@ import { ElementManagerApp } from "./apps/element-manager.js";
 import { PowerRequirementApp } from "./apps/power-requirements.js";
 import { GlobalLibraryApp } from "./apps/global-library.js";
 import { createDominionSheet } from "./sheet.js";
+import { createImprovedSheet } from "./improved-sheet.js";
+import { rawChildren } from "./services/gear-state.js";
 
 let services, SheetClass;
 const managers = new Map(), libraries = new Map();
@@ -88,6 +90,8 @@ function registerSheet() {
   });
   SheetClass = createDominionSheet(Base, services);
   foundry.applications.apps.DocumentSheetConfig.registerSheet(CONFIG.Actor.documentClass, ID, SheetClass, { types: [...SUPPORTED_ACTOR_TYPES], makeDefault: false, label: "DA.Title" });
+  const ImprovedSheet = createImprovedSheet(SheetClass);
+  foundry.applications.apps.DocumentSheetConfig.registerSheet(CONFIG.Actor.documentClass, ID, ImprovedSheet, { types: [...SUPPORTED_ACTOR_TYPES], makeDefault: false, label: "DA.ImprovedTitle" });
   game.modules.get(ID).api = Object.freeze({
     openElementManager: services.openManager,
     openGlobalLibrary: services.openLibrary,
@@ -110,6 +114,11 @@ function registerSheet() {
 Hooks.once("ready", () => { if (services) for (const actor of relevantActors()) void reconcile(actor); });
 Hooks.on("updateActor", (actor, change) => {
   if (change.flags?.[ID] || Object.keys(change).some(key => key.startsWith(`flags.${ID}`))) void reconcile(actor);
+});
+Hooks.on("preDeleteItem", item => {
+  if (!services || !isSupportedActor(item.actor) || !rawChildren(item.actor, item.id).some(child => child.id !== item.id)) return;
+  ui.notifications.warn(t("GearContainerHasItems"));
+  return false;
 });
 Hooks.on("updateToken", token => { if (!token.actorLink && token.actor) void reconcile(token.actor); });
 Hooks.on("createActor", actor => { void reconcile(actor); });

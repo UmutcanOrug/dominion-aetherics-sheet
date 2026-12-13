@@ -2,7 +2,7 @@
 
 Foundry VTT V13 / **SWADE tam olarak 5.1.0** için isteğe bağlı karakter ve NPC kağıdı. Normal NPC ve NPC Wild Card desteklenir. Powers sekmesinde dört seviyeli **Active Aether** sütunları ve sağda güçler bulunur. Resmi SWADE kağıtlarını kaldırmaz, varsayılan yapmaz ve sistem dosyalarını değiştirmez.
 
-**v0.5.2 test sürümüdür.** Üst seviye Active Aether'a tıklamak, kapalı alt önkoşulları isimleri/seviyeleriyle listeleyip birlikte aktivasyon için onay ister. Karaktere verilmemiş bir gereksinim varsa adı bildirilir ve hiçbir yeni seçim açılmaz. Global Kütüphane ve Configure Settings erişimi korunur. Hedef Foundry V13 Build 351'dir; `verified` metadatası kullanıcının önceki temel kullanım raporuna dayanır. 91 otomatik test ve bağımsız tarayıcı önizlemesi geçmiştir; canlı Foundry/Forge kabul testi yapılmamıştır. SWADE 5.2+ ve Foundry 14 desteklenmez.
+**v0.6.0**, mevcut Dominion Aetherics Sheet'in yanına **Dominion Improved Sheet** seçeneğini ekler. Improved aynı Powers grafiğini kullanır ve Gear sekmesine tam boy portre, ekipman yuvaları, zırh cepleri, sırt çantası ve kişisel depolar ekler. Hedef Foundry V13 Build 351 ve SWADE 5.1.0'dır. Canlı Foundry/Forge kabul testi bekliyor.
 
 ## Kurulum ve yeni karakterde deneme
 
@@ -15,7 +15,7 @@ https://github.com/UmutcanOrug/dominion-aetherics-sheet/releases/latest/download
 1. SWADE 5.1.0 dünyanızda Manage Modules üzerinden **Dominion Aetherics Sheet** ve **SWADE Tools** modüllerini açın. Entegrasyon [swade-tools-fix 2.2.4](https://github.com/UmutcanOrug/swade-tools-fix/releases/tag/v2.2.4) API'sine göre hazırlanmıştır. Fork'un kurulum manifesti: `https://github.com/UmutcanOrug/swade-tools-fix/releases/latest/download/module.json`.
 2. Bir **character** veya **npc** Actor açın ya da oluşturun. NPC'nin Wild Card seçeneğinin açık veya kapalı olması desteği etkilemez.
 3. Karakterin başlığındaki **Sheet Configuration / Configure Sheet** menüsünü açın.
-4. Bu Actor için **Dominion Aetherics Sheet** seçin. Dünya genelinde **Make Default / Varsayılan yap** seçeneğini işaretlemeyin.
+4. Bu Actor için **Dominion Aetherics Sheet** veya yeni Gear düzeni için **Dominion Improved Sheet** seçin. Dünya genelinde **Make Default / Varsayılan yap** seçeneğini işaretlemeyin.
 5. Powers sekmesine geçin. Yeni, henüz Arcane Background'u olmayan karakterde de bu sekme açılır.
 6. GM olarak Powers'ta **Active Aether Yöneticisi'nin yanındaki Global Kütüphane** düğmesini açın. Aynı pencereye **Configure Settings → Dominion Aetherics Sheet → Global Kütüphane'yi aç** üzerinden de erişilir. **Active Aether oluştur** düğmesiyle ortak tanım oluşturun veya kutucuğun küçük düzenleme düğmesini kullanın. Editörde **1–4 seviyesini** seçin; gerekiyorsa alt seviyelerden etkinleştirme önkoşulları ekleyin. Bunlar otomatik olarak hiçbir Actor'a verilmez.
 7. **Active Aether Yöneticisi** ile bu Actor'ın sahip olacağı Active Aether'ları işaretleyip kaydedin. Gerekli alt seviye tanımlarını da ayrıca verin. Kütüphanedeki **Global güç oluştur veya içe aktar** bölümünden şablon oluşturabilir veya mevcut Actor/compendium büyüsünü içe aktarabilirsiniz. Kütüphaneyi bir Actor'dan açtıysanız güç ikonunun **Bu Actor'a ekle** düğmesiyle kopyalayabilirsiniz. Orijinal Add Power ve SWADE Item sürükleme de çalışır.
@@ -27,6 +27,15 @@ Resmi kağıda geri dönmek için aynı Actor'ın Sheet Configuration menüsünd
 NPC'ler için de Sheet Configuration menüsünden **Dominion Aetherics Sheet** seçin. Bu seçenek SWADE Official düzenini kullanır. Mevcut NPC/Community kağıtları kayıtlı kalır; güncelleme herhangi bir Actor'ın sheet'ini kendiliğinden değiştirmez. Önceki sürümde seçeneği göremediyseniz güncel sürümü kurup istemciyi yeniden yükleyin.
 
 Manuel kurulum: release'teki `module.zip` dosyasını `Data/modules/dominion-aetherics-sheet/` içine açın. `module.json` bu klasörün doğrudan altında olmalıdır. Forge'da manifest üzerinden kurulum için herkese açık GitHub varlıkları kullanılır; Forge'da canlı kurulum henüz doğrulanmamıştır.
+
+## Dominion Improved Sheet ile eşya yönetimi
+
+**Sheet Configuration → Dominion Improved Sheet → Gear** yolunu açın. Ekipman yuvaları tam boy karakter görselinin çevresinde, kuşanılmış zırhların içerikleri sağda yer alır. Çanta, kişisel depolar ve SWADE'nin kendi kategorileri aşağıdadır. Üstteki görsel düğmesi Foundry/Forge dosya seçicisini açar. Yanındaki çerçeveleme ve sıfırlama düğmeleri boyut, konum ve silüeti yönetir.
+
+- GM, eşya satırındaki ayar ikonuyla uyumlu yuvaları, iki elli silah kullanımını, zırhın taşıma özelliğini ve isteğe bağlı kategori, ağırlık ve adet sınırlarını ayarlar. Örneğin yeleği Gövde'ye, keseyi Cephane Kesesi'ne, çantayı Sırt Çantası'na atayın. Çanta kapasitesinin boş değerleri sınırsızdır.
+- İkonu ilgili yuvaya veya taşıyıcının başlığına sürükleyin. Yığınlarda taşınacak adedi seçin. Dolu yuvada önce mevcut eşyayı başka bir konuma taşıyın. Kılıf ve ikincil yuvadaki silahlar SWADE'de Carried olur. Ana el ve diğer el, SWADE'nin kendi kuşanma durumlarını kullanır.
+- **+ Yeni depo** ile örneğin *Train Storage* oluşturun. Depo veya dolu fiziksel taşıyıcı silinirken içeriği başka bir depoya ya da Atanmamış Eşyalar'a taşıyabilirsiniz. Yelek ve çantanın içeriği eşya taşındığında onunla kalır. Aktif taşıyıcıdaki içerik yük hesabına girer. Depo ve atanmamış eşyalar Stored durumuyla yük hesabından çıkar.
+- İlk açışta işaretli eski eşyalar mevcut SWADE durumlarını korur. **Önerilen yerleşimleri incele** seçeneği uygun eski ekipman ve çanta yerleşimlerini listeler. Alternatif olarak elle sürükleyin veya işaretli eşyaları Stored durumuna taşımayı onaylayın. Diğer kağıtlarda yapılan ve yerleşimle çelişen değişiklikler aynı gözden geçirme alanına düşer.
 
 ## Dört Active Aether seviyesi
 
@@ -142,6 +151,6 @@ Active Aethers occupy four compact columns, levels 1–4 from left to right; Pow
 
 The library uses the same four-tier layout with world Powers on the right. Hover/focus for direct connections, click to pin a node and read its requirements/connected entries below, or enable **Show all connections**. Required links have arrows; forbidden links are red and dashed. The inspector preserves AND/OR/exact semantics. This is catalog inspection and never changes an Actor's active selection or casts a Power. GM access is also available at **Configure Settings → Dominion Aetherics Sheet → Open Global Library**, without Actor context.
 
-91 automated tests cover confirmed prerequisite activation, missing chains, cancellation, stale previews, library relationships/settings access, tiers, cascading cleanup, assignments, library copies, Actor/token isolation, menu cleanup, image fallbacks, NPC/character services, actual 5.1.0 Powers DOM and the pinned Tools API wrapper with mocked boundaries. Browser fixtures exercise the real module flow/planner/templates with fake Actors and a DialogV2 host adapter; this does not run Foundry core. Live Foundry acceptance remains pending. Missing Forge assets still need a correct file path; fallback rendering does not restore absent files.
+Select **Dominion Improved Sheet** to use Gear with the same Powers graph. Gear supports native equipment states, Armor and Backpack contents, personal Storage, stack splitting and preserved SWADE categories. Existing unorganized Gear keeps its native state until moved or explicitly reviewed. Tests use the distributed SWADE 5.1.0 inventory and Powers templates and execute its encumbrance function. Live Foundry and Forge verification remains pending.
 
 Original module code is MIT licensed. Foundry and SWADE are separately licensed. Their source/templates/assets are reused from the installed system and are not redistributed.

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { setup, Actor, Effect, element, source } from "./helpers.mjs";
 import { ID } from "../scripts/constants.js";
+import { GearActor, makeGear } from "./gear-fixture.mjs";
+import { moveGear } from "../scripts/services/inventory-placement.js";
 
 async function boot(tag, definitions) {
   const { values }=setup(definitions); const callbacks=new Map(), registrations=[], settings=new Map(), menus=new Map(), events=new Map();
@@ -32,10 +34,15 @@ async function until(predicate) {
 
 test("registration is opt-in for characters and NPCs and preserves all official defaults", async () => {
   const {registrations,callbacks,module,CharacterSheet,officialDefaults}=await boot("registration");
-  assert.equal(registrations.length,1);
+  assert.equal(registrations.length,2);
   const [document,scope,Sheet,options]=registrations[0];
   assert.equal(document,Actor); assert.equal(scope,"dominion-aetherics-sheet"); assert.ok(Sheet.prototype instanceof CharacterSheet);
   assert.deepEqual(options.types,["character","npc"]); assert.equal(options.makeDefault,false);
+  assert.equal(Sheet.name, "DominionActorSheet");
+  const [improvedDoc, improvedId, Improved, improvedOptions] = registrations[1];
+  assert.equal(improvedDoc, Actor); assert.equal(improvedId, ID); assert.equal(Improved.name, "DominionImprovedSheet");
+  assert.ok(Improved.prototype instanceof Sheet); assert.deepEqual(improvedOptions.types, ["character", "npc"]);
+  assert.equal(improvedOptions.makeDefault, false); assert.equal(improvedOptions.label, "DA.ImprovedTitle");
   assert.deepEqual(CONFIG.Actor.sheetClasses,{character:"swade.CharacterSheet",npc:"swade.SwadeNPCSheet"});
   assert.equal(CONFIG.Actor.sheetClasses,officialDefaults);
   assert.ok(Object.isFrozen(module.api)); assert.equal(typeof module.api.setActiveElements,"function");
@@ -46,7 +53,7 @@ test("registration is opt-in for characters and NPCs and preserves all official 
   assert.deepEqual(module.api.getActiveElements(actor),["H"]);
   await assert.rejects(module.api.setActiveElements(actor,["O"]),/ElementNotAssigned/);
   game.user.isGM=false;assert.throws(()=>module.api.setAssignedElements(actor,["O"]),/GMOnly/);game.user.isGM=true;
-  game.system.version="5.2.0"; callbacks.get("init")(); assert.equal(registrations.length,1);
+  game.system.version="5.2.0"; callbacks.get("init")(); assert.equal(registrations.length,2);
 });
 
 test("ready and registry changes reconcile NPC Extras and unlinked NPC Wild Cards independently",async()=>{
@@ -101,4 +108,18 @@ test("Configure Settings opens the GM-only world library through the existing AP
   game.user.isGM = false;
   assert.throws(() => new menu.type().render(true), /GMOnly/);
   game.user.isGM = true;
+});
+
+test("native deletion is blocked for populated Improved containers only", async () => {
+  const { events } = await boot("gear-delete");
+  const actor = new GearActor();
+  const vest = makeGear(actor, "Vest", "armor", {}, { slots: ["torso"], container: { enabled: true } });
+  const contents = makeGear(actor, "Contents", "gear");
+  ui.notifications.warn = () => {};
+  const beforeDelete = events.get("preDeleteItem");
+  assert.equal(beforeDelete(vest), undefined);
+  await moveGear(actor, contents.id, { kind: "container", id: vest.id });
+  assert.equal(beforeDelete(vest), false); assert.equal(beforeDelete(contents), undefined);
+  await moveGear(actor, contents.id, { kind: "unassigned" });
+  assert.equal(beforeDelete(vest), undefined);
 });

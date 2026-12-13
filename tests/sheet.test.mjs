@@ -6,6 +6,9 @@ import Handlebars from "handlebars";
 import { Actor, Power, setup, configure } from "./helpers.mjs";
 import { DEFAULT_ICON, ID } from "../scripts/constants.js";
 import { imagePath } from "../scripts/images.js";
+import { GearActor, makeGear } from "./gear-fixture.mjs";
+import { moveGear, saveStorage } from "../scripts/services/inventory-placement.js";
+import { EQUIP, gearSnapshot } from "../scripts/services/gear-state.js";
 
 const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>");
 globalThis.document = dom.window.document;
@@ -16,6 +19,7 @@ class BaseApplication { activateListeners() {} get element() { return this._elem
 class BaseForm extends BaseApplication {}
 globalThis.foundry = { appv1: { api: { Application: BaseApplication, FormApplication: BaseForm }, sheets: { ActorSheet: class {} } }, utils: { mergeObject: (a,b) => ({...a,...b}) }, applications: { handlebars: {}, ux: { ContextMenu: { implementation: class { close() {} } } } } };
 const { createDominionSheet } = await import("../scripts/sheet.js");
+const { createImprovedSheet } = await import("../scripts/improved-sheet.js");
 const { PowerGraphRenderer } = await import("../scripts/graph.js");
 const { PowerRequirementApp } = await import("../scripts/apps/power-requirements.js");
 const { ElementEditorApp } = await import("../scripts/apps/element-manager.js");
@@ -30,6 +34,12 @@ Handlebars.registerHelper("checked",value => value ? "checked" : "");
 Handlebars.registerHelper("concat",(...args) => args.slice(0,-1).join(""));
 Handlebars.registerHelper("eq",(a,b) => a === b);
 Handlebars.registerHelper("ifThen",(value,a,b) => value ? a : b);
+Handlebars.registerHelper("signedString", value => value ? (value > 0 ? `+${value}` : String(value)) : "");
+Handlebars.registerHelper("formatNumber", value => String(value ?? 0));
+Handlebars.registerHelper("multiply", (a, b) => Number(a) * Number(b));
+Handlebars.registerHelper("equipStatusLabel", value => String(value));
+Handlebars.registerHelper("equipStatus", value => String(value));
+Handlebars.registerPartial("swade.character-charges-summary", await fs.readFile(".reference/runtime/templates/actors/character/partials/charges-summary.hbs", "utf8"));
 Handlebars.registerPartial("swade.npc-action-card","<div class='system-action-card'>system-owned actions</div>");
 foundry.applications.handlebars.renderTemplate = async (path,data) => {
   const local = path.startsWith("systems/swade/") ? `.reference/runtime/${path.slice("systems/swade/".length)}` : path.replace("modules/dominion-aetherics-sheet/","");
@@ -62,6 +72,90 @@ class OfficialSheet extends BaseApplication {
   async close() { closed++; }
 }
 
+class OfficialWithInventory extends OfficialSheet {
+  async _renderInner(data) {
+    const [root] = await super._renderInner(data);
+    const gear = root.querySelector('[data-tab="inventory"]');
+    gear.classList.add("inventory");
+    gear.innerHTML = await foundry.applications.handlebars.renderTemplate("systems/swade/templates/actors/character/tabs/inventory.hbs", data);
+    return [root];
+  }
+  async _onDropItem() { this.nativeDrops = (this.nativeDrops ?? 0) + 1; return []; }
+  async _onDropItemCreate(data) { this.nativeCreates = (this.nativeCreates ?? 0) + 1; return this.actor.createEmbeddedDocuments("Item", [data]); }
+}
+
+async function gearSheetFixture() {
+  const { services } = setupDOM(); const actor = new GearActor(); actor.name = "Gear Actor";
+  actor.system.details = { encumbrance: { value: 28, max: 40 }, currency: 12 };
+  actor.img = "worlds/art/portrait.webp";
+  const armor = makeGear(actor, "Vest", "armor", { locations: { torso: true }, weight: 5, armor: 2 }, { slots: ["torso"], container: { enabled: true } });
+  const rifle = makeGear(actor, "Rifle", "weapon", { weight: 10, damage: "2d8", ap: 2 });
+  const shield = makeGear(actor, "Shield", "shield", { parry: 1 });
+  const magazines = makeGear(actor, "Magazines", "gear", { quantity: 4 });
+  const backpack = makeGear(actor, "Backpack", "armor", { weight: 2, armor: 0 }, { slots: ["backpack"], container: { enabled: true } });
+  const other = makeGear(actor, "Other", "weapon", { weight: 3, damage: "2d6", ap: 3 });
+  new Power(actor);
+  const Native = OfficialWithInventory, Dominion = createDominionSheet(Native, services), Improved = createImprovedSheet(Dominion);
+  const data = () => ({ ...dataFor(actor), itemTypes: actor.itemTypes, isOwner: true, settingrules: { noPowerPoints: false, wealthType: "currency", currencyName: "Talion", weightUnit: "lb" } });
+  return { actor, armor, rifle, shield, magazines, backpack, other, Native, Dominion, Improved, data };
+}
+
+test("only Improved changes the real SWADE Gear DOM, while both Dominion sheets retain Powers and native controls", async () => {
+  const { actor, Native, Dominion, Improved, data } = await gearSheetFixture();
+  actor.items.get("Other").system.equipStatus = EQUIP.MAIN_HAND;
+  const native = new Native(actor), dominion = new Dominion(actor), improved = new Improved(actor);
+  const selector = 'section[data-tab="inventory"]';
+  const [pre] = await native._renderInner(data()), [base] = await dominion._renderInner(data()), [next] = await improved._renderInner(data());
+  assert.equal(base.querySelector(selector).outerHTML, pre.querySelector(selector).outerHTML);
+  assert.equal(pre.querySelector(".da-graph"), null); assert.ok(base.querySelector(".da-graph")); assert.ok(next.querySelector(".da-graph"));
+  assert.equal(next.querySelectorAll(".da-gear-slot").length, 15);
+  assert.match(next.querySelector(".currency").textContent, /Talion/); assert.equal(next.querySelector('[name="system.details.currency"]').value, "12");
+  assert.match(next.querySelector(".encumbrance").textContent, /28/); assert.match(next.querySelector(".da-gear-review").textContent, /GearReviewHint|original SWADE state/);
+  assert.ok(next.querySelector('[data-gear-native] .damage-roll')); assert.ok(next.querySelector('[data-gear-native] .item-create'));
+  assert.equal(actor.itemWrites.length, 0); assert.equal(actor.updates.length, 0); assert.equal(actor.items.get("Other").system.equipStatus, EQUIP.MAIN_HAND);
+  assert.deepEqual(improved._getHeaderButtons(), native._getHeaderButtons());
+  await improved.close(); await dominion.close();
+});
+
+test("Improved renders only worn Armor sections, dedicated Backpack and one visible row per placement through sheet switching", async () => {
+  const { actor, armor, rifle, shield, magazines, backpack, Dominion, Improved, data } = await gearSheetFixture();
+  await moveGear(actor, rifle.id, { kind: "slot", id: "main" });
+  await moveGear(actor, shield.id, { kind: "slot", id: "off" });
+  await moveGear(actor, armor.id, { kind: "slot", id: "torso" });
+  await moveGear(actor, backpack.id, { kind: "slot", id: "backpack" });
+  await moveGear(actor, magazines.id, { kind: "container", id: armor.id });
+  foundry.utils.randomID = () => "testStorage";
+  await saveStorage(actor, null, "Train Storage");
+  await moveGear(actor, "Other", { kind: "storage", id: "testStorage" });
+  const improved = new Improved(actor), [root] = await improved._renderInner(data()); improved.activateListeners([root]);
+  const worn = root.querySelectorAll(".da-gear-top details.da-gear-container");
+  assert.equal(worn.length, 1); assert.match(worn[0].textContent, /Vest/); assert.match(worn[0].textContent, /Magazines/);
+  assert.ok(root.querySelector('[data-gear-details="container:Backpack"]')); assert.ok(root.querySelector('[data-gear-details="storage:testStorage"]'));
+  for (const id of [armor.id, rifle.id, shield.id, backpack.id, magazines.id, "Other"]) {
+    assert.equal(root.querySelectorAll(`section[data-tab="inventory"] li[data-item-id="${id}"]`).length, 1);
+    assert.equal(root.querySelector(`[data-gear-native] li[data-item-id="${id}"]`), null);
+  }
+  const otherSheet = new Dominion(actor), [old] = await otherSheet._renderInner(data());
+  assert.ok(old.querySelector('section[data-tab="inventory"] li[data-item-id="Magazines"]'));
+  const [again] = await improved._renderInner(data());
+  assert.ok(again.querySelector('[data-gear-details="container:Vest"] li[data-item-id="Magazines"]'));
+  await improved.close(); await otherSheet.close();
+});
+
+test("Improved drop entry moves local Gear once, imports external Gear once and delegates outside Gear", async () => {
+  const { actor, rifle, Improved, data } = await gearSheetFixture();
+  const improved = new Improved(actor), [root] = await improved._renderInner(data()); improved.activateListeners([root]);
+  const foreign = new GearActor("Actor.Foreign"), outside = makeGear(foreign, "External", "gear");
+  globalThis.CONFIG = { Item: { documentClass: { fromDropData: async data => data.document } } };
+  await improved._onDropItem({ target: root.querySelector('[data-gear-target="main"]') }, { document: rifle });
+  assert.equal(improved.nativeCreates, undefined); assert.equal(actor.items.get(rifle.id), rifle); assert.equal(rifle.system.equipStatus, EQUIP.MAIN_HAND);
+  await improved._onDropItem({ target: root.querySelector('[data-gear-native]') }, { document: outside });
+  assert.equal(improved.nativeCreates, 1); assert.equal(actor.items.filter(item => item.name === "External").length, 1);
+  await improved._onDropItem({ target: root.querySelector('[data-tab="summary"] [data-other-module]') }, { document: outside });
+  assert.equal(improved.nativeDrops, 1); assert.equal(gearSnapshot(actor).slots.get("main"), rifle.id);
+  await improved.close();
+});
+
 test("uses actual distributed SWADE 5.1.0 template, keeps PP/add/header/other tabs unchanged", async () => {
   const manifest = JSON.parse(await fs.readFile(".reference/runtime/system.json","utf8")); assert.equal(manifest.version,"5.1.0");
   const { services, actor } = setupDOM(); const item = new Power(actor); const data = dataFor(actor), before = await original(data);
@@ -75,8 +169,9 @@ test("uses actual distributed SWADE 5.1.0 template, keeps PP/add/header/other ta
   assert.ok(root.querySelector('.da-unconfigured .da-power-icon').disabled);
   assert.equal(OfficialSheet.defaultOptions.classes.includes("dominion-aetherics-sheet"),false);
   assert.ok(OriginalClass.defaultOptions.classes.includes("swade-official"));
-  sheet.activateListeners([root]); assert.equal(listenerCalls,1);
-  await sheet.close(); assert.equal(closed,1);
+  const beforeListeners = listenerCalls, beforeClosed = closed;
+  sheet.activateListeners([root]); assert.equal(listenerCalls, beforeListeners + 1);
+  await sheet.close(); assert.equal(closed, beforeClosed + 1);
 });
 test("new character without SWADE powers tab gets a local Powers tab using the installed partial", async () => {
   const { services, actor } = setupDOM(); const data = dataFor(actor); const root = await original(data);

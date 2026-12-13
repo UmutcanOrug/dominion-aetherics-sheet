@@ -7,7 +7,8 @@ export function imagePath(value) {
 }
 export function prepareImageSources(root) {
   for (const img of root.querySelectorAll("img[src]")) {
-    const current = img.getAttribute("src"), replacement = imagePath(current);
+    const current = img.getAttribute("src");
+    const replacement = imagePath(current) === DEFAULT_ICON ? img.dataset.daFallbackSrc || DEFAULT_ICON : current;
     if (replacement !== current) img.setAttribute("src", replacement);
   }
 }
@@ -18,11 +19,12 @@ export function bindImageFallbacks(root, options = {}) {
     const img = event.target;
     if (img?.tagName !== "IMG") return;
     const path = img.getAttribute("src");
-    if (!path || path === DEFAULT_ICON || img.dataset.daImageFallback) return;
+    const fallback = img.dataset.daFallbackSrc || DEFAULT_ICON;
+    if (!path || path === fallback || img.dataset.daImageFallback) return;
     failedImages.add(path);
     img.dataset.daImageFallback = path;
     img.title = `${t("MissingImage")}: ${path}`;
-    img.setAttribute("src", DEFAULT_ICON);
+    img.setAttribute("src", fallback);
   };
   root.addEventListener("error", onError, { ...options, capture: true });
   for (const img of root.querySelectorAll("img[src]")) {
