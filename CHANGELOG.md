@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3 — 2026-12-13
+
+- Show worn containers together in the right Gear panel. Belts and ammunition pouches open automatically. Move old helmet contents to a recovery list under Unassigned Gear.
+- Show Backpack when a physical bag is equipped in its slot. Accept Misc bags and keep contents from the former built-in Backpack available under Unassigned Gear.
+- Set container capacity by item count. Stacks use their quantity, and containers display current carried weight for reference.
+- Accept Armor and Misc by default in Face, Neck, Hands and Feet.
+
 ## 0.6.2 — 2026-12-13
 
 - Carry SWADE ammunition, magazines and batteries inside gear containers without equipping them as body-slot items.

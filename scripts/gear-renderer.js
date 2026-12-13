@@ -1,6 +1,6 @@
 import { ROOT, report, t } from "./constants.js";
 import { imagePath } from "./images.js";
-import { BACKPACK, EQUIP, SLOTS, UNASSIGNED, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isAmmunition, isGear, itemWeight, quantity, rawChildren, slotLabel } from "./services/gear-state.js";
+import { EQUIP, FORMER_BACKPACK, SLOTS, UNASSIGNED, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isAmmunition, isGear, isUtilitySlot, itemWeight, quantity, rawChildren, slotLabel } from "./services/gear-state.js";
 import { applyGearSuggestions, importGear, moveGear, planGearMove, saveGearArt, storeLegacyGear, suggestLegacyGear } from "./services/inventory-placement.js";
 import { chooseQuantity, configureGear, editGearFraming, editStorage, removeContainer } from "./apps/gear-dialogs.js";
 
@@ -34,28 +34,29 @@ export class GearRenderer {
       const key = `${kind}:${id}`;
       const containerWeight = contents.reduce((sum, child) => sum + itemWeight(items.get(child.id)), 0);
       const units = contents.filter(child => storage || child.depth === 0).reduce((sum, child) => sum + quantity(items.get(child.id)), 0);
-      const rules = item ? containerRules(item) : { enabled: true };
+      const rules = item ? containerRules(item, placements.get(item.id)) : { enabled: !!storage };
       return { id, key, kind, storage: !!storage, item: item ? itemData(item) : null,
         name: item?.name ?? storage?.name, image: item ? imagePath(item.img) : storage?.icon,
         open: this.collapsed.get(key) !== true, editable, gm, drop: rules.enabled && editable,
-        weight: number(containerWeight), units, weightUnit, maxWeight: rules.maxWeight == null ? "" : number(rules.maxWeight),
+        weight: number(containerWeight), units, weightUnit,
         maxQuantity: rules.maxQuantity == null ? "" : number(rules.maxQuantity),
         armor: item?.type === "armor" ? t("GearArmorInfo", { armor: item.system.armor, min: item.system.minStr || "—" }) : "",
         contents: contents.map(child => ({ ...itemData(items.get(child.id)), depth: Math.min(6, child.depth),
           // Direct contents have a single visible row, including nested bags and armor.
-          nestedDrop: editable && containerRules(items.get(child.id)).enabled })) };
+          nestedDrop: editable && kind !== FORMER_BACKPACK.kind && containerRules(items.get(child.id), placements.get(child.id)).enabled })) };
     };
     const equipped = [...slots].map(([slot, id]) => ({ slot, item: items.get(id) }));
     const backpackId = slots.get("backpack");
-    const wornUtility = equipped.filter(({ slot, item }) => item.type === "gear" && slot !== "backpack" && containerRules(item).enabled);
-    const utilityIds = new Set(wornUtility.map(({ item }) => item.id));
+    const wornContainers = equipped.filter(({ slot, item }) => slot !== "backpack" && containerRules(item, placements.get(item.id)).enabled);
+    const listedContainers = new Set([backpackId, ...wornContainers.map(({ item }) => item.id)]);
+    const formerBackpack = container(FORMER_BACKPACK.kind, FORMER_BACKPACK.id);
     const packed = [...items.values()].filter(item => {
       const p = placements.get(item.id);
-      return (!p || p.kind === "unassigned" || p.kind === "slot" && item.type !== "armor" && p.id !== "backpack" && !utilityIds.has(item.id)) && contentsOf(placements, "container", item.id).length;
+      return (!p || p.kind === "unassigned" || p.kind === "slot" && !listedContainers.has(item.id)) && contentsOf(placements, "container", item.id).length;
     });
     const slotData = SLOTS.map(slot => {
       const item = items.get(slots.get(slot.id));
-      const carrier = item && ["belt", "pouch"].includes(slot.id) && containerRules(item).enabled;
+      const carrier = item && isUtilitySlot(slot.id);
       const tooltip = item && slotTip(item, slotLabel(slot.id));
       return { ...slot, name: slotLabel(slot.id), gm, carrier,
         reserved: slot.id === "off" && items.get(slots.get("main"))?.system.equipStatus === EQUIP.TWO_HANDS,
@@ -65,10 +66,9 @@ export class GearRenderer {
       editable, gm, body: image || DEFAULT_GEAR_ART, defaultArt: DEFAULT_GEAR_ART, search: this.query,
       framing: { scale: bound(framing?.scale, 50, 100), x: bound(framing?.x, 0, 50), y: bound(framing?.y, 0, 50) },
       slots: slotData,
-      armor: equipped.filter(({ slot, item }) => slot !== "backpack" && item.type === "armor").map(({ item }) => container("container", item.id, item)),
-      wornUtility: wornUtility.map(({ item }) => container("container", item.id, item)),
-      backpack: container(BACKPACK.kind, BACKPACK.id),
+      wornContainers: wornContainers.map(({ item }) => container("container", item.id, item)),
       equippedBackpack: backpackId ? container("container", backpackId, items.get(backpackId)) : null,
+      formerBackpack: formerBackpack.contents.length ? formerBackpack : null,
       storage: storages.map(storage => container("storage", storage.id, null, storage)),
       packed: packed.map(item => ({ ...container("container", item.id, item), drop: false })), legacy: legacy.length,
       legacyNames: legacy.map(item => item.name).join(", "), hasSuggestions: editable && legacy.length > 0 && suggestLegacyGear(actor).length > 0
@@ -173,9 +173,7 @@ export class GearRenderer {
         const list = document.createElement("ul");
         for (const { item, destination } of suggestions) {
           const row = document.createElement("li");
-          let target = t("GearBackpack");
-          if (destination.kind === "slot") target = slotLabel(destination.id);
-          if (destination.kind === "container") target = actor.items.get(destination.id).name;
+          const target = destination.kind === "slot" ? slotLabel(destination.id) : actor.items.get(destination.id).name;
           row.textContent = `${item.name} → ${target}`; list.append(row);
         }
         if (await foundry.applications.api.DialogV2.confirm({ window: { title: t("GearSuggestions") }, content: list.outerHTML, modal: true, rejectClose: false, yes: { default: false }, no: { default: true } })) {
@@ -198,7 +196,6 @@ export class GearRenderer {
   destination(target) {
     const zone = target?.closest?.("[data-gear-drop]");
     if (!this.root?.contains(zone)) return null;
-    if (zone.dataset.gearDrop === BACKPACK.kind) return BACKPACK;
     return { kind: zone.dataset.gearDrop, id: zone.dataset.gearTarget };
   }
 

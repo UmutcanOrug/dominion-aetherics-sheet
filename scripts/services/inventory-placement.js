@@ -1,5 +1,5 @@
 import { ID, assertActor, assertGM, queueFor, safeImage, t } from "../constants.js";
-import { BACKPACK, EQUIP, GEAR_FLAG, GEAR_TYPES, SLOTS, UNASSIGNED, childrenOf, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isAmmunition, isGear, itemWeight, quantity, rawChildren, slotState, storageList } from "./gear-state.js";
+import { EQUIP, FORMER_BACKPACK, GEAR_FLAG, GEAR_TYPES, SLOTS, UNASSIGNED, childrenOf, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isAmmunition, isGear, quantity, rawChildren, slotState, storageList } from "./gear-state.js";
 
 const queues = new WeakMap();
 const change = (actor, operation) => {
@@ -21,7 +21,7 @@ function getOwnedItem(actor, id) {
 function validateDestination(snapshot, item, destination, amount) {
   const { items, placements, slots, storages } = snapshot;
   const { kind, id } = destination;
-  if (kind === "unassigned" || kind === BACKPACK.kind) return;
+  if (kind === "unassigned") return;
   if (kind === "storage" && storages.some(storage => storage.id === id)) return;
   if (kind === "slot") {
     if (isAmmunition(item)) fail("GearAmmoInContainer");
@@ -34,7 +34,7 @@ function validateDestination(snapshot, item, destination, amount) {
     return;
   }
   if (kind !== "container" || !items.has(id)) fail("GearInvalidDestination");
-  const parent = items.get(id), rules = containerRules(parent);
+  const parent = items.get(id), rules = containerRules(parent, placements.get(id));
   if (!rules.enabled) fail("GearCannotHold", { name: parent.name });
   if (id === item.id || contentsOf(placements, "container", item.id).some(child => child.id === id)) fail("GearCycle");
   if (rules.types.length && !rules.types.includes(item.type)) fail("GearWrongCategory", { name: parent.name });
@@ -54,45 +54,21 @@ export function planGearMove(snapshot, item, destination, amount = quantity(item
   const placements = new Map(snapshot.placements);
   const incomingId = copy || partial ? Symbol("new gear") : item.id;
   placements.set(incomingId, placementData(destination));
-  const weightOf = id => {
-    if (id === incomingId) return Number(item.system.weight) * amount;
-    if (partial && id === item.id) return Number(item.system.weight) * (total - amount);
-    return itemWeight(snapshot.items.get(id));
-  };
-  const affected = new Set();
-  const collectParents = p => {
-    while (p?.kind === "container") {
-      affected.add(p.id);
-      p = placements.get(p.id);
-    }
-  };
-  if (!copy) collectParents(snapshot.placements.get(item.id));
-  collectParents(destination);
-  for (const id of affected) {
-    const parent = snapshot.items.get(id);
-    const rules = containerRules(parent);
-    const before = contentsOf(snapshot.placements, "container", id);
-    const after = contentsOf(placements, "container", id);
-    const oldWeight = before.reduce((sum, child) => sum + itemWeight(snapshot.items.get(child.id)), 0);
-    const newWeight = after.reduce((sum, child) => sum + weightOf(child.id), 0);
-    const oldQuantity = before.filter(child => child.depth === 0).reduce((sum, child) => sum + quantity(snapshot.items.get(child.id)), 0);
-    const newQuantity = after.filter(child => child.depth === 0).reduce((sum, child) => {
-      if (child.id === incomingId) return sum + amount;
-      if (partial && child.id === item.id) return sum + total - amount;
-      return sum + quantity(snapshot.items.get(child.id));
-    }, 0);
-    if (rules.maxWeight != null && newWeight - 1e-8 > rules.maxWeight && newWeight - 1e-8 > oldWeight) fail("GearWeightLimit", { name: parent.name });
-    if (rules.maxQuantity != null && newQuantity > rules.maxQuantity && newQuantity > oldQuantity) fail("GearQuantityLimit", { name: parent.name });
+  if (destination.kind === "container") {
+    const parent = snapshot.items.get(destination.id);
+    const { maxQuantity } = containerRules(parent, placements.get(parent.id));
+    const current = childrenOf(snapshot.placements, "container", parent.id);
+    const count = current.reduce((sum, id) => sum + quantity(snapshot.items.get(id)), 0);
+    if (maxQuantity != null && count + amount > maxQuantity) fail("GearQuantityLimit", { name: parent.name });
   }
 
   const carried = id => {
     const p = placements.get(id);
     if (!p) return snapshot.items.get(id).system.equipStatus !== EQUIP.STORED;
     if (p.kind === "container") return carried(p.id);
-    return p.kind === "slot" || p.kind === BACKPACK.kind;
+    return p.kind === "slot" || p.kind === FORMER_BACKPACK.kind;
   };
   let status = EQUIP.STORED;
-  if (destination.kind === BACKPACK.kind) status = EQUIP.CARRIED;
   if (destination.kind === "slot") status = slotState(item, destination.id);
   if (destination.kind === "container" && carried(destination.id)) status = EQUIP.CARRIED;
   const updates = [];
@@ -194,14 +170,16 @@ export function saveGearConfig(actor, id, config) {
     const { slots, twoHands, container } = config;
     if (!Array.isArray(slots) || slots.some(id => !SLOTS.some(slot => slot.id === id)) ||
       !Array.isArray(container.types) || container.types.some(type => !GEAR_TYPES.includes(type)) ||
-      container.maxWeight != null && (!Number.isFinite(container.maxWeight) || container.maxWeight < 0) ||
       container.maxQuantity != null && (!Number.isSafeInteger(container.maxQuantity) || container.maxQuantity < 0)) fail("GearBadConfig");
     const draft = { type: item.type, system: item.system, getFlag: () => ({ config }) };
     if (compatibleSlots(draft).length !== slots.length || container.enabled && !containerRules(draft).enabled) fail("GearBadConfig");
-    if (!containerRules(draft).enabled && rawChildren(actor, id).length) fail("GearContainerHasItems");
     const current = gearSnapshot(actor).placements.get(id);
+    const currentlyEnabled = containerRules(item, current).enabled;
+    if (currentlyEnabled && !containerRules(draft, current).enabled && rawChildren(actor, id).length) fail("GearContainerHasItems");
     if (current?.kind === "slot" && (!compatibleSlots(draft).includes(current.id) || slotState(draft, current.id) !== item.system.equipStatus)) fail("GearUnequipFirst");
-    return actor.updateEmbeddedDocuments("Item", [{ _id: id, [`${GEAR_FLAG}.config`]: { slots, twoHands, container } }]);
+    return actor.updateEmbeddedDocuments("Item", [{ _id: id, [`${GEAR_FLAG}.config`]: {
+      slots, twoHands, container: { enabled: container.enabled, types: container.types, maxQuantity: container.maxQuantity }
+    } }]);
   });
 }
 
@@ -282,14 +260,11 @@ export function suggestLegacyGear(actor) {
     }
   }
   const equippedBackpack = snapshot.slots.get("backpack");
-  for (const item of snapshot.legacy) {
-    if (item.id === equippedBackpack || item.system.equipStatus !== EQUIP.CARRIED || compatibleSlots(item).includes("backpack")) continue;
+  if (equippedBackpack) for (const item of snapshot.legacy) {
+    if (item.id === equippedBackpack || item.system.equipStatus !== EQUIP.CARRIED) continue;
     if (!Number.isSafeInteger(quantity(item)) || quantity(item) < 1) continue;
-    if (equippedBackpack) {
-      try { propose(item, { kind: "container", id: equippedBackpack }); continue; }
-      catch { /* The built-in Backpack can carry items outside the equipped pack's limits. */ }
-    }
-    propose(item, BACKPACK);
+    try { propose(item, { kind: "container", id: equippedBackpack }); }
+    catch { /* Leave items that do not fit in their original carried state. */ }
   }
   return suggestions;
 }

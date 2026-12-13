@@ -12,13 +12,16 @@ export const SLOTS = [
   ["main", "GearMain", "hand-fist"], ["off", "GearOff", "hand"], ["secondary", "GearSecondary", "crosshairs"], ["holster", "GearHolster", "bullseye"]
 ].map(([id, label, icon], i) => ({ id, label, icon, left: i < 8 }));
 export const UNASSIGNED = Object.freeze({ kind: "unassigned" });
-export const BACKPACK = Object.freeze({ kind: "backpack", id: null });
+// Read old built-in Backpack placements so they can be recovered from the Gear tab.
+export const FORMER_BACKPACK = Object.freeze({ kind: "backpack", id: null });
 export const isGear = item => GEAR_TYPES.includes(item?.type) && Number.isInteger(item.system?.equipStatus);
 export const gearFlags = doc => doc.getFlag(ID, "gear") ?? {};
 export const quantity = item => Number(item.system.quantity);
 export const itemWeight = item => Number(item.system.weight) * quantity(item);
 export const slotLabel = id => t(SLOTS.find(slot => slot.id === id)?.label ?? "GearSlot");
+const ACCESSORY_SLOTS = ["face", "neck", "hands", "feet"];
 const UTILITY_SLOTS = ["belt", "pouch"];
+export const isUtilitySlot = id => UTILITY_SLOTS.includes(id);
 
 // SWADE 5.1.0 identifies loose ammunition on Gear and reloadable magazines/batteries on Consumables.
 export function isAmmunition(item) {
@@ -30,7 +33,7 @@ export function supportsSlot(item, id) {
   if (isAmmunition(item)) return false;
   if (item.type === "weapon") return ["main", "off", "secondary", "holster"].includes(id);
   if (item.type === "shield") return id === "off";
-  return (item.type === "armor" || item.type === "gear" && (item.system.equippable || id === "backpack" || UTILITY_SLOTS.includes(id))) &&
+  return (item.type === "armor" || item.type === "gear" && (item.system.equippable || id === "backpack" || isUtilitySlot(id) || ACCESSORY_SLOTS.includes(id))) &&
     SLOTS.some(slot => slot.id === id) && !["main", "off", "secondary", "holster"].includes(id);
 }
 
@@ -39,7 +42,7 @@ export function compatibleSlots(item) {
   if (Array.isArray(config?.slots)) return config.slots.filter(id => supportsSlot(item, id));
   if (item.type === "weapon") return ["main", "off", "secondary", "holster"];
   if (item.type === "shield") return ["off"];
-  if (item.type === "gear") return UTILITY_SLOTS.filter(id => supportsSlot(item, id));
+  if (item.type === "gear") return ["backpack", ...UTILITY_SLOTS, ...ACCESSORY_SLOTS].filter(id => supportsSlot(item, id));
   if (item.type !== "armor") return [];
   const locations = item.system.locations ?? {};
   const slots = [];
@@ -47,15 +50,17 @@ export function compatibleSlots(item) {
   if (locations.torso) slots.push("torso", "outer");
   if (locations.arms) slots.push("hands");
   if (locations.legs) slots.push("legs");
-  return slots.length ? slots : ["torso", "outer"];
+  return [...new Set([...(slots.length ? slots : ["torso", "outer"]), ...ACCESSORY_SLOTS])];
 }
 
-export function containerRules(item) {
+export function containerRules(item, placement) {
   const raw = gearFlags(item).config?.container;
-  const slots = compatibleSlots(item);
-  const backpack = slots.includes("backpack");
-  const allowed = item.type === "armor" || item.type === "gear" && slots.some(id => UTILITY_SLOTS.includes(id));
-  return { enabled: backpack || allowed && raw?.enabled === true, types: raw?.types ?? [], maxWeight: raw?.maxWeight ?? null, maxQuantity: raw?.maxQuantity ?? null };
+  const slot = placement?.kind === "slot" ? placement.id : null;
+  const compatible = compatibleSlots(item);
+  const automatic = isUtilitySlot(slot) || slot === "backpack";
+  const configurable = item.type === "armor" || item.type === "gear" && (compatible.includes("backpack") || compatible.some(isUtilitySlot));
+  const enabled = slot !== "head" && (automatic || configurable && raw?.enabled === true);
+  return { enabled, types: raw?.types ?? [], maxQuantity: raw?.maxQuantity ?? null };
 }
 
 export function slotState(item, slot) {
@@ -85,8 +90,8 @@ export function gearSnapshot(actor) {
       placements.set(id, p);
     } else if ((p?.kind === "unassigned" || p?.kind === "storage" && storageIds.has(p.id)) && status === EQUIP.STORED) {
       placements.set(id, p);
-    } else if (p?.kind === BACKPACK.kind && status === EQUIP.CARRIED) {
-      placements.set(id, BACKPACK);
+    } else if (p?.kind === FORMER_BACKPACK.kind && status === EQUIP.CARRIED) {
+      placements.set(id, FORMER_BACKPACK);
     } else if (p?.kind === "container" && items.has(p.id)) declared.set(id, p);
   }
   for (const [id, p] of declared) {

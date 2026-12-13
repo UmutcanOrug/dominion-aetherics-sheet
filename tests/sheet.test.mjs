@@ -8,7 +8,7 @@ import { DEFAULT_ICON, ID } from "../scripts/constants.js";
 import { imagePath } from "../scripts/images.js";
 import { GearActor, makeGear } from "./gear-fixture.mjs";
 import { moveGear, saveGearArt, saveStorage } from "../scripts/services/inventory-placement.js";
-import { BACKPACK, EQUIP, gearSnapshot } from "../scripts/services/gear-state.js";
+import { EQUIP, FORMER_BACKPACK, gearSnapshot } from "../scripts/services/gear-state.js";
 
 const dom = new JSDOM("<!DOCTYPE html><html><body></body></html>");
 globalThis.document = dom.window.document;
@@ -156,20 +156,28 @@ test("Improved drop entry moves local Gear once, imports external Gear once and 
   await improved.close();
 });
 
-test("Improved shows an always-open Backpack and the bundled art before any Actor setup", async () => {
+test("Improved shows Backpack when a Misc bag is equipped and lets old gear move into it", async () => {
   const { actor, rifle, Improved, data } = await gearSheetFixture();
+  const bag = makeGear(actor, "Field Bag", "gear");
+  rifle.flags[ID] = { gear: { placement: { ...FORMER_BACKPACK } } };
+  rifle.system.equipStatus = EQUIP.CARRIED;
   const sheet = new Improved(actor);
   let [root] = await sheet._renderInner(data());
   sheet.activateListeners([root]);
-  const zone = root.querySelector('section[data-gear-drop="backpack"]');
-  assert.ok(zone); assert.equal(zone.closest("details"), null);
-  assert.equal(root.querySelector('[data-gear-details="container:Backpack"]'), null);
+  assert.equal(root.querySelector(".da-gear-backpack"), null);
+  assert.ok(root.querySelector('.da-gear-former-backpack [data-item-id="Rifle"]'));
+  assert.equal(root.querySelector('[data-gear-drop="backpack"]'), null);
   const defaultArt = "modules/dominion-aetherics-sheet/assets/default_image.jpg";
   assert.equal(root.querySelector("[data-gear-body]").getAttribute("src"), defaultArt);
-  globalThis.CONFIG = { Item: { documentClass: { fromDropData: async () => rifle } } };
-  await sheet._onDropItem({ target: zone }, {});
+  globalThis.CONFIG = { Item: { documentClass: { fromDropData: async data => data.document } } };
+  await sheet._onDropItem({ target: root.querySelector('[data-gear-slot="backpack"]') }, { document: bag });
+  [root] = await sheet._renderInner(data()); sheet.activateListeners([root]);
+  const zone = root.querySelector('.da-gear-backpack [data-gear-details="container:Field Bag"][open]');
+  assert.ok(zone);
+  assert.equal(root.querySelector('.da-gear-worn [data-gear-details="container:Field Bag"]'), null);
+  await sheet._onDropItem({ target: zone }, { document: rifle });
   assert.equal(rifle.system.equipStatus, EQUIP.CARRIED);
-  assert.deepEqual(gearSnapshot(actor).placements.get(rifle.id), BACKPACK);
+  assert.deepEqual(gearSnapshot(actor).placements.get(rifle.id), { kind: "container", id: bag.id });
   await saveGearArt(actor, "worlds/art/custom.jpg");
   [root] = await sheet._renderInner(data()); sheet.activateListeners([root]);
   const art = root.querySelector("[data-gear-body]");
@@ -177,7 +185,8 @@ test("Improved shows an always-open Backpack and the bundled art before any Acto
   art.dispatchEvent(new dom.window.Event("error"));
   assert.equal(art.getAttribute("src"), defaultArt);
   assert.equal(actor.img, "worlds/art/portrait.webp");
-  assert.equal(root.querySelectorAll('[data-gear-drop="backpack"] [data-item-id="Rifle"]').length, 1);
+  assert.equal(root.querySelectorAll('.da-gear-backpack [data-item-id="Rifle"]').length, 1);
+  assert.equal(root.querySelector(".da-gear-former-backpack"), null);
   assert.equal(root.querySelector('[data-gear-native] [data-item-id="Rifle"]'), null);
   await sheet.close();
 });
@@ -195,11 +204,36 @@ test("dropping gear on an occupied carrier slot uses its contents without taking
   await sheet._onDropItem({ target: receiver }, { document: misc });
   await sheet._onDropItem({ target: receiver }, { document: ammo });
   const [next] = await sheet._renderInner(data());
-  const section = next.querySelector(".da-gear-utility");
+  const section = next.querySelector(".da-gear-worn");
   assert.ok(section.querySelector('[data-item-id="Ammo"]'));
   assert.ok(section.querySelector('[data-item-id="Tool"]'));
   assert.equal(next.querySelectorAll('[data-item-id="Tool"]').length, 1);
   assert.equal(gearSnapshot(actor).slots.get("belt"), belt.id);
+  await sheet.close();
+});
+
+test("the right panel opens Belt and Ammunition Pouch by default and leaves old helmet contents recoverable", async () => {
+  const { actor, magazines, Improved, data } = await gearSheetFixture();
+  const helmet = makeGear(actor, "Helmet", "armor", { locations: { head: true } }, { slots: ["head"], container: { enabled: true } });
+  const belt = makeGear(actor, "Belt", "armor", {}, { slots: ["belt"], container: { enabled: false, maxQuantity: 2 } });
+  const pouch = makeGear(actor, "Pouch", "gear");
+  await moveGear(actor, magazines.id, { kind: "container", id: helmet.id });
+  await moveGear(actor, helmet.id, { kind: "slot", id: "head" });
+  await moveGear(actor, belt.id, { kind: "slot", id: "belt" });
+  await moveGear(actor, pouch.id, { kind: "slot", id: "pouch" });
+  await assert.rejects(moveGear(actor, "Other", { kind: "container", id: helmet.id }), /GearCannotHold/);
+  const sheet = new Improved(actor), [root] = await sheet._renderInner(data());
+  const right = root.querySelector(".da-gear-worn");
+  for (const id of [belt.id, pouch.id]) {
+    assert.ok(right.querySelector(`[data-gear-details="container:${id}"][data-gear-drop="container"][open]`));
+  }
+  assert.equal(right.querySelector('[data-gear-details="container:Helmet"]'), null);
+  assert.equal(root.querySelector('[data-gear-slot="head"]').dataset.gearDrop, "slot");
+  const oldContents = root.querySelector('.da-gear-unassigned [data-gear-details="container:Helmet"]');
+  assert.ok(oldContents.querySelector('[data-item-id="Magazines"]'));
+  assert.equal(oldContents.hasAttribute("data-gear-drop"), false);
+  await moveGear(actor, magazines.id, { kind: "container", id: pouch.id });
+  assert.equal(gearSnapshot(actor).placements.get(magazines.id).id, pouch.id);
   await sheet.close();
 });
 

@@ -31,7 +31,6 @@ export async function configureGear(actor, item) {
   }, form => ({ slots: [...form.querySelectorAll("[data-gear-slot-choice]:checked")].map(input => input.value),
     twoHands: !!form.elements.gearTwoHands?.checked,
     container: { enabled: !!form.elements.gearCanHold?.checked, types: [...form.querySelectorAll("[data-gear-type-choice]:checked")].map(input => input.value),
-      maxWeight: form.elements.gearMaxWeight?.value ? form.elements.gearMaxWeight.valueAsNumber : null,
       maxQuantity: form.elements.gearMaxQuantity?.value ? form.elements.gearMaxQuantity.valueAsNumber : null }
   }));
   if (result) await saveGearConfig(actor, item.id, result);

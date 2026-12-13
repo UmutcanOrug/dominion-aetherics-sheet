@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ID } from "../scripts/constants.js";
-import { BACKPACK, EQUIP, UNASSIGNED, contentsOf, gearFlags, gearSnapshot, storageList } from "../scripts/services/gear-state.js";
+import { EQUIP, FORMER_BACKPACK, UNASSIGNED, contentsOf, gearFlags, gearSnapshot, storageList } from "../scripts/services/gear-state.js";
 import { applyGearSuggestions, deleteGear, deleteStorage, importGear, moveGear, saveGearArt, saveGearConfig, saveStorage, storeLegacyGear, suggestLegacyGear } from "../scripts/services/inventory-placement.js";
 import { setup } from "./helpers.mjs";
 import { GearActor, GearItem, makeGear, nativeEquip, swadeMethod, swadePhysicalPreUpdate } from "./gear-fixture.mjs";
@@ -83,6 +83,19 @@ test("plain Misc gear can use a utility slot without becoming readied, and a con
   assert.equal(place(tool).id, pouch.id);
 });
 
+test("Face, Neck, Hands and Feet accept Armor and ordinary Misc by default", async () => {
+  const { actor } = boot();
+  const accessory = makeGear(actor, "Accessory", "gear", { equippable: false });
+  const armor = makeGear(actor, "Light Armor", "armor");
+  for (const id of ["face", "neck", "hands", "feet"]) {
+    await moveGear(actor, accessory.id, slot(id));
+    assert.equal(accessory.system.equipStatus, EQUIP.CARRIED);
+    await moveGear(actor, accessory.id, UNASSIGNED);
+    await moveGear(actor, armor.id, slot(id));
+    assert.equal(armor.system.equipStatus, EQUIP.EQUIPPED);
+  }
+});
+
 test("SWADE's published physical-item update applies and suspends equipment effects for the chosen locations", async () => {
   const { actor, vest, rifle } = boot();
   const nativePreUpdate = swadePhysicalPreUpdate();
@@ -119,9 +132,10 @@ test("a populated Armor moves between worn, backpack, storage and unassigned wit
   assert.equal(vest.system.equipStatus, EQUIP.EQUIPPED); assert.equal(magazines.system.equipStatus, EQUIP.CARRIED); assert.equal(weight.call(actor), 10);
 });
 
-test("the built-in Backpack carries nested gear without a physical item and survives reload", async () => {
-  const { actor, vest, magazines } = boot();
-  await moveGear(actor, vest.id, BACKPACK);
+test("former built-in Backpack gear retains its carried state and can move to an equipped bag", async () => {
+  const { actor, vest, bag, magazines, rifle } = boot();
+  vest.flags[ID].gear.placement = { ...FORMER_BACKPACK };
+  vest.system.equipStatus = EQUIP.CARRIED;
   await moveGear(actor, magazines.id, container(vest.id));
   assert.equal(gearSnapshot(actor).slots.has("backpack"), false);
   assert.equal(vest.system.equipStatus, EQUIP.CARRIED);
@@ -129,13 +143,12 @@ test("the built-in Backpack carries nested gear without a physical item and surv
   assert.equal(weight.call(actor), 8);
   const restored = new GearActor(actor.uuid);
   for (const item of actor.items) new GearItem(restored, item.id, item.type, item.toObject());
-  assert.deepEqual(contentsOf(gearSnapshot(restored).placements, BACKPACK.kind, BACKPACK.id).map(row => row.id), [vest.id, magazines.id]);
-  await saveStorage(restored, null, "Train Storage");
-  await moveGear(restored, vest.id, storage("storage1"));
-  assert.equal(weight.call(restored), 0);
-  assert.equal(restored.items.get(magazines.id).system.equipStatus, EQUIP.STORED);
-  await moveGear(restored, vest.id, BACKPACK);
-  assert.equal(weight.call(restored), 8);
+  assert.deepEqual(contentsOf(gearSnapshot(restored).placements, FORMER_BACKPACK.kind, FORMER_BACKPACK.id).map(row => row.id), [vest.id, magazines.id]);
+  await assert.rejects(moveGear(restored, rifle.id, FORMER_BACKPACK), /GearInvalidDestination/);
+  await moveGear(restored, bag.id, slot("backpack"));
+  await moveGear(restored, vest.id, container(bag.id));
+  assert.deepEqual(contentsOf(gearSnapshot(restored).placements, "container", bag.id).map(row => row.id), [vest.id, magazines.id]);
+  assert.equal(weight.call(restored), 10);
 });
 
 test("storage rename and populated deletion keep the documents and default to unassigned", async () => {
@@ -186,10 +199,11 @@ test("a stack that actually grants documents or holds loaded ammunition cannot b
   assert.equal(actor.items.length, 5); assert.equal(magazines.system.quantity, 3); assert.equal(rifle.system.quantity, 2);
 });
 
-test("category, direct quantity, nested weight and cycle checks happen before writes", async () => {
+test("containers enforce categories, direct quantities and cycles while ignoring old weight limits", async () => {
   const { actor, vest, bag, rifle, magazines } = boot();
   await saveGearConfig(actor, vest.id, { ...config(["torso"], { types: ["gear"], maxQuantity: 2 }), twoHands: false });
-  await saveGearConfig(actor, bag.id, { ...config(["backpack"], { maxWeight: 5 }), twoHands: false });
+  await saveGearConfig(actor, bag.id, { ...config(["backpack"], { maxQuantity: 1 }), twoHands: false });
+  bag.flags[ID].gear.config.container.maxWeight = 0;
   await moveGear(actor, vest.id, slot("torso")); await moveGear(actor, bag.id, slot("backpack"));
   const writes = actor.itemWrites.length;
   await assert.rejects(moveGear(actor, rifle.id, container(vest.id)), /GearWrongCategory/);
@@ -198,8 +212,10 @@ test("category, direct quantity, nested weight and cycle checks happen before wr
   assert.equal(actor.itemWrites.length, writes);
   await moveGear(actor, vest.id, container(bag.id));
   await assert.rejects(moveGear(actor, bag.id, container(vest.id)), /GearCycle/);
-  await assert.rejects(moveGear(actor, magazines.id, container(vest.id), 2), /GearWeightLimit/);
-  assert.equal(magazines.system.quantity, 3);
+  await assert.rejects(moveGear(actor, rifle.id, container(bag.id)), /GearQuantityLimit/);
+  const [loaded] = await moveGear(actor, magazines.id, container(vest.id), 2);
+  assert.equal(loaded.system.quantity, 2);
+  assert.equal(magazines.system.quantity, 1);
 });
 
 test("existing equipped and carried Gear is reviewed without native writes, and original placement can be adopted", async () => {
@@ -217,12 +233,14 @@ test("existing equipped and carried Gear is reviewed without native writes, and 
   await storeLegacyGear(actor, [older.id]); assert.equal(older.system.equipStatus, EQUIP.STORED);
 });
 
-test("carried legacy gear can be assigned to the built-in Backpack without equipping a bag", async () => {
-  const { actor, magazines } = boot(); magazines.system.equipStatus = EQUIP.CARRIED;
+test("legacy placement suggests carried gear only for an equipped backpack", async () => {
+  const { actor, bag, magazines } = boot(); magazines.system.equipStatus = EQUIP.CARRIED;
+  assert.deepEqual(suggestLegacyGear(actor), []);
+  await moveGear(actor, bag.id, slot("backpack"));
   const review = suggestLegacyGear(actor);
-  assert.equal(review.length, 1); assert.deepEqual(review[0].destination, BACKPACK);
+  assert.equal(review.length, 1); assert.deepEqual(review[0].destination, container(bag.id));
   await applyGearSuggestions(actor, review);
-  assert.deepEqual(place(magazines), BACKPACK); assert.equal(weight.call(actor), 3);
+  assert.deepEqual(place(magazines), container(bag.id)); assert.equal(weight.call(actor), 5);
 });
 
 test("NPC external item imports correct SWADE preCreate status, preserve data, and require source ownership", async () => {

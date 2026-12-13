@@ -23,7 +23,6 @@
     <label><input type="checkbox" name="gearCanHold" {{checked rules.enabled}}> {{localize "DA.GearCanHold"}}</label>
     <p>{{localize "DA.GearCategoryHint"}}</p>
     {{#each types}}<label><input type="checkbox" data-gear-type-choice value="{{type}}" {{checked selected}}> {{localize (concat "TYPES.Item." type)}}</label>{{/each}}
-    <div class="form-group"><label for="gear-max-weight">{{localize "DA.GearMaxWeight"}}</label><input id="gear-max-weight" name="gearMaxWeight" type="number" min="0" step="any" value="{{rules.maxWeight}}"></div>
     <div class="form-group"><label for="gear-max-qty">{{localize "DA.GearMaxQuantity"}}</label><input id="gear-max-qty" name="gearMaxQuantity" type="number" min="0" step="1" value="{{rules.maxQuantity}}"></div>
   </fieldset>{{/if}}
 {{/if}}
