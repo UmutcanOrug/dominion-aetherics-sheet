@@ -18,11 +18,19 @@ export const gearFlags = doc => doc.getFlag(ID, "gear") ?? {};
 export const quantity = item => Number(item.system.quantity);
 export const itemWeight = item => Number(item.system.weight) * quantity(item);
 export const slotLabel = id => t(SLOTS.find(slot => slot.id === id)?.label ?? "GearSlot");
+const UTILITY_SLOTS = ["belt", "pouch"];
+
+// SWADE 5.1.0 identifies loose ammunition on Gear and reloadable magazines/batteries on Consumables.
+export function isAmmunition(item) {
+  return item.type === "gear" && item.system.isAmmo === true ||
+    item.type === "consumable" && ["magazine", "battery"].includes(item.system.subtype);
+}
 
 export function supportsSlot(item, id) {
+  if (isAmmunition(item)) return false;
   if (item.type === "weapon") return ["main", "off", "secondary", "holster"].includes(id);
   if (item.type === "shield") return id === "off";
-  return (item.type === "armor" || item.type === "gear" && (item.system.equippable || id === "backpack")) &&
+  return (item.type === "armor" || item.type === "gear" && (item.system.equippable || id === "backpack" || UTILITY_SLOTS.includes(id))) &&
     SLOTS.some(slot => slot.id === id) && !["main", "off", "secondary", "holster"].includes(id);
 }
 
@@ -31,6 +39,7 @@ export function compatibleSlots(item) {
   if (Array.isArray(config?.slots)) return config.slots.filter(id => supportsSlot(item, id));
   if (item.type === "weapon") return ["main", "off", "secondary", "holster"];
   if (item.type === "shield") return ["off"];
+  if (item.type === "gear") return UTILITY_SLOTS.filter(id => supportsSlot(item, id));
   if (item.type !== "armor") return [];
   const locations = item.system.locations ?? {};
   const slots = [];
@@ -43,8 +52,9 @@ export function compatibleSlots(item) {
 
 export function containerRules(item) {
   const raw = gearFlags(item).config?.container;
-  const backpack = compatibleSlots(item).includes("backpack");
-  const allowed = item.type === "armor" || backpack;
+  const slots = compatibleSlots(item);
+  const backpack = slots.includes("backpack");
+  const allowed = item.type === "armor" || item.type === "gear" && slots.some(id => UTILITY_SLOTS.includes(id));
   return { enabled: backpack || allowed && raw?.enabled === true, types: raw?.types ?? [], maxWeight: raw?.maxWeight ?? null, maxQuantity: raw?.maxQuantity ?? null };
 }
 

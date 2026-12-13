@@ -1,5 +1,5 @@
 {{#*inline "gearSlot"}}
-<li class="da-gear-slot {{#if item}}item{{/if}}" {{#if item}}data-item-id="{{item.id}}"{{/if}} {{#unless reserved}}data-gear-drop="slot" data-gear-target="{{id}}"{{/unless}}>
+<li class="da-gear-slot {{#if item}}item{{/if}}" data-gear-slot="{{id}}" {{#if item}}data-item-id="{{item.id}}"{{/if}} {{#unless reserved}}data-gear-drop="{{#if carrier}}container{{else}}slot{{/if}}" data-gear-target="{{#if carrier}}{{item.id}}{{else}}{{id}}{{/if}}"{{/unless}}>
   {{#if item}}
     <button type="button" class="item-edit" title="{{item.tooltip}}" aria-label="{{item.tooltip}}"><img draggable="false" src="{{item.image}}" alt=""></button>
   {{else}}
@@ -69,6 +69,9 @@
     <section class="da-gear-panel"><header class="da-gear-heading"><h3>{{localize "DA.GearWornArmor"}}</h3></header>
       {{#each armor}}{{> gearContainer}}{{else}}<p class="da-gear-empty">{{localize "DA.GearNoArmor"}}</p>{{/each}}
     </section>
+    {{#if wornUtility}}<section class="da-gear-panel da-gear-utility"><header class="da-gear-heading"><h3>{{localize "DA.GearWornUtility"}}</h3></header>
+      {{#each wornUtility}}{{> gearContainer}}{{/each}}
+    </section>{{/if}}
   </div>
   <section class="da-gear-panel">
     <section class="da-gear-backpack" {{#if backpack.drop}}data-gear-drop="backpack"{{/if}}>

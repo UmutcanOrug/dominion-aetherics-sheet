@@ -182,6 +182,27 @@ test("Improved shows an always-open Backpack and the bundled art before any Acto
   await sheet.close();
 });
 
+test("dropping gear on an occupied carrier slot uses its contents without taking another body slot", async () => {
+  const { actor, Improved, data } = await gearSheetFixture();
+  const belt = makeGear(actor, "Utility Belt", "gear", {}, { slots: ["belt"], container: { enabled: true } });
+  const ammo = makeGear(actor, "Ammo", "gear", { isAmmo: true });
+  const misc = makeGear(actor, "Tool", "gear");
+  await moveGear(actor, belt.id, { kind: "slot", id: "belt" });
+  const sheet = new Improved(actor), [root] = await sheet._renderInner(data()); sheet.activateListeners([root]);
+  const receiver = root.querySelector('[data-gear-slot="belt"]');
+  assert.equal(receiver.dataset.gearDrop, "container");
+  globalThis.CONFIG = { Item: { documentClass: { fromDropData: async data => data.document } } };
+  await sheet._onDropItem({ target: receiver }, { document: misc });
+  await sheet._onDropItem({ target: receiver }, { document: ammo });
+  const [next] = await sheet._renderInner(data());
+  const section = next.querySelector(".da-gear-utility");
+  assert.ok(section.querySelector('[data-item-id="Ammo"]'));
+  assert.ok(section.querySelector('[data-item-id="Tool"]'));
+  assert.equal(next.querySelectorAll('[data-item-id="Tool"]').length, 1);
+  assert.equal(gearSnapshot(actor).slots.get("belt"), belt.id);
+  await sheet.close();
+});
+
 test("uses actual distributed SWADE 5.1.0 template, keeps PP/add/header/other tabs unchanged", async () => {
   const manifest = JSON.parse(await fs.readFile(".reference/runtime/system.json","utf8")); assert.equal(manifest.version,"5.1.0");
   const { services, actor } = setupDOM(); const item = new Power(actor); const data = dataFor(actor), before = await original(data);

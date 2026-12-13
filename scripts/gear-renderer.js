@@ -1,6 +1,6 @@
 import { ROOT, report, t } from "./constants.js";
 import { imagePath } from "./images.js";
-import { BACKPACK, EQUIP, SLOTS, UNASSIGNED, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isGear, itemWeight, quantity, rawChildren, slotLabel } from "./services/gear-state.js";
+import { BACKPACK, EQUIP, SLOTS, UNASSIGNED, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isAmmunition, isGear, itemWeight, quantity, rawChildren, slotLabel } from "./services/gear-state.js";
 import { applyGearSuggestions, importGear, moveGear, planGearMove, saveGearArt, storeLegacyGear, suggestLegacyGear } from "./services/inventory-placement.js";
 import { chooseQuantity, configureGear, editGearFraming, editStorage, removeContainer } from "./apps/gear-dialogs.js";
 
@@ -47,16 +47,26 @@ export class GearRenderer {
     };
     const equipped = [...slots].map(([slot, id]) => ({ slot, item: items.get(id) }));
     const backpackId = slots.get("backpack");
+    const wornUtility = equipped.filter(({ slot, item }) => item.type === "gear" && slot !== "backpack" && containerRules(item).enabled);
+    const utilityIds = new Set(wornUtility.map(({ item }) => item.id));
     const packed = [...items.values()].filter(item => {
       const p = placements.get(item.id);
-      return (!p || p.kind === "unassigned" || p.kind === "slot" && item.type !== "armor" && p.id !== "backpack") && contentsOf(placements, "container", item.id).length;
+      return (!p || p.kind === "unassigned" || p.kind === "slot" && item.type !== "armor" && p.id !== "backpack" && !utilityIds.has(item.id)) && contentsOf(placements, "container", item.id).length;
+    });
+    const slotData = SLOTS.map(slot => {
+      const item = items.get(slots.get(slot.id));
+      const carrier = item && ["belt", "pouch"].includes(slot.id) && containerRules(item).enabled;
+      const tooltip = item && slotTip(item, slotLabel(slot.id));
+      return { ...slot, name: slotLabel(slot.id), gm, carrier,
+        reserved: slot.id === "off" && items.get(slots.get("main"))?.system.equipStatus === EQUIP.TWO_HANDS,
+        item: item ? { ...itemData(item), tooltip: carrier ? `${tooltip} — ${t("GearDropContents")}` : tooltip } : null };
     });
     const markup = await foundry.applications.handlebars.renderTemplate(`${ROOT}/templates/improved-gear.hbs`, {
       editable, gm, body: image || DEFAULT_GEAR_ART, defaultArt: DEFAULT_GEAR_ART, search: this.query,
       framing: { scale: bound(framing?.scale, 50, 100), x: bound(framing?.x, 0, 50), y: bound(framing?.y, 0, 50) },
-      slots: SLOTS.map(slot => ({ ...slot, name: slotLabel(slot.id), gm, reserved: slot.id === "off" && items.get(slots.get("main"))?.system.equipStatus === EQUIP.TWO_HANDS,
-        item: slots.has(slot.id) ? { ...itemData(items.get(slots.get(slot.id))), tooltip: slotTip(items.get(slots.get(slot.id)), slotLabel(slot.id)) } : null })),
+      slots: slotData,
       armor: equipped.filter(({ slot, item }) => slot !== "backpack" && item.type === "armor").map(({ item }) => container("container", item.id, item)),
+      wornUtility: wornUtility.map(({ item }) => container("container", item.id, item)),
       backpack: container(BACKPACK.kind, BACKPACK.id),
       equippedBackpack: backpackId ? container("container", backpackId, items.get(backpackId)) : null,
       storage: storages.map(storage => container("storage", storage.id, null, storage)),
@@ -217,8 +227,10 @@ export class GearRenderer {
 
   async drop(item, destination, create) {
     if (!isGear(item)) return false;
+    if (destination.kind === "slot" && isAmmunition(item)) throw new Error(t("GearAmmoInContainer"));
     if (item.actor?.uuid !== this.actor.uuid) return importGear(this.actor, item, destination, create);
     const old = gearSnapshot(this.actor).placements.get(item.id);
+    if (old?.kind === "slot" && destination.kind === "container" && destination.id === item.id) return [];
     if (old?.kind === destination.kind && (old.id === destination.id || old.kind === "unassigned")) return [];
     const amount = await chooseQuantity(item, destination.kind === "slot");
     if (amount == null) return [];

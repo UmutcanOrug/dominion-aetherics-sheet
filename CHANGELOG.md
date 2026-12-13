@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 — 2026-12-13
+
+- Carry SWADE ammunition, magazines and batteries inside gear containers without equipping them as body-slot items.
+- Allow Misc gear in Belt and Ammunition Pouch slots. Equipped carriers with contents enabled accept direct drops on their slot and show a contents list.
+
 ## 0.6.1 — 2026-12-13
 
 - Give every Improved Sheet an always-open Backpack drop area. Its contents use SWADE's Carried state and equipped backpacks keep their own contents and capacities.

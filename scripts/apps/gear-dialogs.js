@@ -1,5 +1,5 @@
 import { ROOT, t } from "../constants.js";
-import { EQUIP, GEAR_TYPES, SLOTS, compatibleSlots, containerRules, gearFlags, quantity, rawChildren, storageList, supportsSlot } from "../services/gear-state.js";
+import { EQUIP, GEAR_TYPES, SLOTS, compatibleSlots, containerRules, gearFlags, isAmmunition, quantity, rawChildren, storageList, supportsSlot } from "../services/gear-state.js";
 import { deleteGear, deleteStorage, saveGearConfig, saveGearFraming, saveStorage } from "../services/inventory-placement.js";
 
 async function gearDialog(title, fields, read, label = t("Save")) {
@@ -21,8 +21,9 @@ export function chooseQuantity(item, slot) {
 
 export async function configureGear(actor, item) {
   const compatible = compatibleSlots(item), rules = containerRules(item);
+  const canConfigureCapacity = item.type === "armor" || item.type === "gear" && !isAmmunition(item);
   const result = await gearDialog(t("GearConfigureItem"), {
-    itemName: item.name, config: true, armor: item.type === "armor", capacity: item.type === "armor" || item.type === "gear",
+    itemName: item.name, config: true, capacity: canConfigureCapacity, ammunition: isAmmunition(item),
     weapon: item.type === "weapon", twoHands: gearFlags(item).config?.twoHands ?? item.system.equipStatus === EQUIP.TWO_HANDS,
     slots: SLOTS.filter(slot => supportsSlot(item, slot.id)).map(slot => ({ ...slot, selected: compatible.includes(slot.id) })),
     rules: { ...rules, enabled: gearFlags(item).config?.container?.enabled ?? false },

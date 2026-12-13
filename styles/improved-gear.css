@@ -8,6 +8,7 @@
   min-width: 0;
 }
 .dominion-improved-sheet .da-gear-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); gap: 12px; }
+.dominion-improved-sheet .da-gear-utility { grid-column: 1 / -1; }
 .dominion-improved-sheet .da-gear-panel, .dominion-improved-sheet .da-gear-container {
   min-width: 0;
   padding: 8px;

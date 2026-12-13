@@ -1,5 +1,5 @@
 import { ID, assertActor, assertGM, queueFor, safeImage, t } from "../constants.js";
-import { BACKPACK, EQUIP, GEAR_FLAG, GEAR_TYPES, SLOTS, UNASSIGNED, childrenOf, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isGear, itemWeight, quantity, rawChildren, slotState, storageList } from "./gear-state.js";
+import { BACKPACK, EQUIP, GEAR_FLAG, GEAR_TYPES, SLOTS, UNASSIGNED, childrenOf, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isAmmunition, isGear, itemWeight, quantity, rawChildren, slotState, storageList } from "./gear-state.js";
 
 const queues = new WeakMap();
 const change = (actor, operation) => {
@@ -24,6 +24,7 @@ function validateDestination(snapshot, item, destination, amount) {
   if (kind === "unassigned" || kind === BACKPACK.kind) return;
   if (kind === "storage" && storages.some(storage => storage.id === id)) return;
   if (kind === "slot") {
+    if (isAmmunition(item)) fail("GearAmmoInContainer");
     if (!compatibleSlots(item).includes(id) || amount !== 1) fail("GearIncompatibleSlot");
     const occupied = slots.get(id);
     if (occupied && occupied !== item.id) fail("GearOccupied", { name: items.get(occupied).name });

@@ -52,6 +52,37 @@ test("hand, holster, shield and occupied slot transitions use native SWADE state
   assert.equal(rifle.system.equipStatus, EQUIP.TWO_HANDS); assert.equal(actor.items.length, 7);
 });
 
+test("SWADE ammunition cannot fill equipment slots, while stacks still fit in configured carriers", async () => {
+  const { actor } = boot();
+  const belt = makeGear(actor, "Belt", "gear", {}, config(["belt"], { maxQuantity: 10 }));
+  const rounds = makeGear(actor, "Rounds", "gear", { isAmmo: true, equippable: true, quantity: 8 }, config(["belt", "pouch"]));
+  const magazine = makeGear(actor, "Box Magazine", "consumable", { subtype: "magazine", quantity: 2 });
+  const battery = makeGear(actor, "Energy Cell", "consumable", { subtype: "battery" });
+  await assert.rejects(moveGear(actor, rounds.id, slot("belt"), 1), /GearAmmoInContainer/);
+  await assert.rejects(moveGear(actor, magazine.id, slot("pouch"), 1), /GearAmmoInContainer/);
+  await assert.rejects(moveGear(actor, battery.id, slot("backpack")), /GearAmmoInContainer/);
+  assert.equal(actor.itemWrites.length, 0);
+  await moveGear(actor, belt.id, slot("belt"));
+  await moveGear(actor, rounds.id, container(belt.id)); await moveGear(actor, magazine.id, container(belt.id));
+  await assert.rejects(moveGear(actor, battery.id, container(belt.id)), /GearQuantityLimit/);
+  assert.equal(rounds.system.quantity, 8); assert.equal(magazine.system.quantity, 2);
+  assert.equal(rounds.system.equipStatus, EQUIP.CARRIED); assert.equal(magazine.system.equipStatus, EQUIP.CARRIED);
+  assert.equal(gearSnapshot(actor).slots.get("belt"), belt.id);
+});
+
+test("plain Misc gear can use a utility slot without becoming readied, and a configured pouch keeps its contents", async () => {
+  const { actor } = boot();
+  const tool = makeGear(actor, "Tool", "gear", { equippable: false });
+  const pouch = makeGear(actor, "Pouch", "gear", { equippable: false }, config(["pouch"], { types: ["gear"] }));
+  await moveGear(actor, tool.id, slot("belt")); assert.equal(tool.system.equipStatus, EQUIP.CARRIED);
+  await assert.rejects(moveGear(actor, pouch.id, slot("belt")), /GearIncompatibleSlot/);
+  await moveGear(actor, pouch.id, slot("pouch"));
+  await moveGear(actor, tool.id, container(pouch.id)); assert.equal(place(tool).id, pouch.id);
+  await moveGear(actor, pouch.id, UNASSIGNED); assert.equal(tool.system.equipStatus, EQUIP.STORED);
+  await moveGear(actor, pouch.id, slot("pouch")); assert.equal(tool.system.equipStatus, EQUIP.CARRIED);
+  assert.equal(place(tool).id, pouch.id);
+});
+
 test("SWADE's published physical-item update applies and suspends equipment effects for the chosen locations", async () => {
   const { actor, vest, rifle } = boot();
   const nativePreUpdate = swadePhysicalPreUpdate();
