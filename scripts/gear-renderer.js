@@ -5,6 +5,7 @@ import { applyGearSuggestions, importGear, moveGear, planGearMove, saveGearArt, 
 import { chooseQuantity, configureGear, editGearFraming, editStorage, removeContainer } from "./apps/gear-dialogs.js";
 
 export const DEFAULT_GEAR_ART = `${ROOT}/assets/new_default.jpg`;
+const GEAR_DRAG_TYPE = "application/x-dominion-gear";
 function slotTip(item, label) {
   const text = [`${label} · ${item.name} × ${quantity(item)}`];
   if (item.system.damage) text.push(`${item.system.damage} · ${game.i18n.localize("SWADE.Ap")} ${item.system.ap ?? 0}`);
@@ -75,6 +76,7 @@ export class GearRenderer {
     });
     native.insertAdjacentHTML("beforebegin", markup);
     this.root = tab;
+    this.refreshCarryWeight();
     const skip = new Set([...placements].filter(([, p]) => p.kind !== "unassigned").map(([id]) => id));
     const legacyIds = new Set(legacy.map(item => item.id));
     for (const row of native.querySelectorAll("li.item[data-item-id]")) {
@@ -134,9 +136,10 @@ export class GearRenderer {
     }, options);
     root.addEventListener("dragstart", event => {
       const row = event.target.closest("li.item[data-item-id]");
-      if (!row || !this.actor.items.get(row.dataset.itemId)) return;
-      this.dragItem = row.dataset.itemId;
-      event.dataTransfer?.setData("application/x-dominion-gear", this.dragItem);
+      const item = row && this.actor.items.get(row.dataset.itemId);
+      if (!isGear(item)) return;
+      this.dragItem = item.id;
+      event.dataTransfer?.setData(GEAR_DRAG_TYPE, item.uuid);
     }, options);
     root.addEventListener("dragover", event => this.highlight(event), options);
     root.addEventListener("dragleave", event => {
@@ -199,11 +202,29 @@ export class GearRenderer {
     return { kind: zone.dataset.gearDrop, id: zone.dataset.gearTarget };
   }
 
+  resolveDropItem(event, data) {
+    // Foundry can turn a serialized payload into a new, unowned Item even when it came from this Actor.
+    const uuid = event.dataTransfer?.getData(GEAR_DRAG_TYPE) || data.uuid;
+    const embeddedPrefix = `${this.actor.uuid}.Item.`;
+    if (typeof uuid === "string" && uuid.startsWith(embeddedPrefix)) {
+      return this.actor.items.get(uuid.slice(embeddedPrefix.length));
+    }
+    return CONFIG.Item.documentClass.fromDropData(data);
+  }
+
+  refreshCarryWeight() {
+    const display = this.root?.querySelector(".encumbrance > .value");
+    const separator = display?.textContent.indexOf("/") ?? -1;
+    if (separator < 0 || display.childElementCount) return;
+    const weight = this.actor.calcInventoryWeight?.();
+    if (Number.isFinite(weight)) display.textContent = `${number(weight)} ${display.textContent.slice(separator)}`;
+  }
+
   highlight(event) {
     const destination = this.destination(event.target);
     if (!destination) return;
     const types = Array.from(event.dataTransfer?.types ?? []);
-    if (!types.includes("text/plain") && !types.includes("application/x-dominion-gear")) return;
+    if (!types.includes("text/plain") && !types.includes(GEAR_DRAG_TYPE)) return;
     event.preventDefault();
     const zone = event.target.closest("[data-gear-drop]"), item = this.actor.items.get(this.dragItem);
     if (zone.classList.contains("da-drop-ok") || zone.classList.contains("da-drop-no")) return;

@@ -30,9 +30,12 @@ export function createImprovedSheet(DominionSheet) {
       if (!destination) return super._onDropItem(event, data);
       if (!this.isEditable) return false;
       try {
-        const item = await CONFIG.Item.documentClass.fromDropData(data);
+        const item = await this._dominionGear.resolveDropItem(event, data);
+        if (!item) return false;
         if (!isGear(item)) return super._onDropItem(event, data);
-        return await this._dominionGear.drop(item, destination, itemData => this._onDropItemCreate(itemData));
+        const moved = await this._dominionGear.drop(item, destination, itemData => this._onDropItemCreate(itemData));
+        this._dominionGear.refreshCarryWeight();
+        return moved;
       } catch (error) { report(error); return false; }
     }
 

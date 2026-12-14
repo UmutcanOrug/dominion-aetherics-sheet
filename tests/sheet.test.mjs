@@ -6,7 +6,7 @@ import Handlebars from "handlebars";
 import { Actor, Power, setup, configure } from "./helpers.mjs";
 import { DEFAULT_ICON, ID } from "../scripts/constants.js";
 import { imagePath } from "../scripts/images.js";
-import { GearActor, GearItem, makeGear } from "./gear-fixture.mjs";
+import { GearActor, GearItem, makeGear, swadeMethod } from "./gear-fixture.mjs";
 import { moveGear, saveGearArt, saveStorage } from "../scripts/services/inventory-placement.js";
 import { EQUIP, FORMER_BACKPACK, gearSnapshot } from "../scripts/services/gear-state.js";
 
@@ -145,15 +145,82 @@ test("Improved renders only worn Armor sections, dedicated Backpack and one visi
 test("Improved drop entry moves local Gear once, imports external Gear once and delegates outside Gear", async () => {
   const { actor, rifle, Improved, data } = await gearSheetFixture();
   const improved = new Improved(actor), [root] = await improved._renderInner(data()); improved.activateListeners([root]);
-  const foreign = new GearActor("Actor.Foreign"), outside = makeGear(foreign, "External", "gear");
+  const foreign = new GearActor("Actor.Foreign"), outside = new GearItem(foreign, rifle.id, "gear", { name: "External" });
   globalThis.CONFIG = { Item: { documentClass: { fromDropData: async data => data.document } } };
   await improved._onDropItem({ target: root.querySelector('[data-gear-target="main"]') }, { document: rifle });
   assert.equal(improved.nativeCreates, undefined); assert.equal(actor.items.get(rifle.id), rifle); assert.equal(rifle.system.equipStatus, EQUIP.MAIN_HAND);
-  await improved._onDropItem({ target: root.querySelector('[data-gear-native]') }, { document: outside });
+  await improved._onDropItem({ target: root.querySelector('[data-gear-native]') }, { document: outside, uuid: outside.uuid });
   assert.equal(improved.nativeCreates, 1); assert.equal(actor.items.filter(item => item.name === "External").length, 1);
   await improved._onDropItem({ target: root.querySelector('[data-tab="summary"] [data-other-module]') }, { document: outside });
   assert.equal(improved.nativeDrops, 1); assert.equal(gearSnapshot(actor).slots.get("main"), rifle.id);
   await improved.close();
+});
+
+test("moving a carried 10 lb weapon from native Gear into Main Hand keeps the same 29 lb load", async () => {
+  const { actor, rifle, Native, Improved, data } = await gearSheetFixture();
+  rifle.system.equipStatus = EQUIP.CARRIED;
+  makeGear(actor, "Other carried gear", "gear", { equipStatus: EQUIP.CARRIED, weight: 19 });
+  const weight = swadeMethod("calcInventoryWeight");
+  const render = async sheet => {
+    actor.system.details.encumbrance.value = weight.call(actor);
+    const [root] = await sheet._renderInner(data());
+    sheet.activateListeners([root]);
+    return root;
+  };
+  const native = new Native(actor);
+  assert.match((await render(native)).querySelector(".encumbrance").textContent, /29\s*\//);
+  await native.close();
+
+  const sheet = new Improved(actor);
+  const root = await render(sheet);
+  const row = root.querySelector('[data-gear-native] [data-item-id="Rifle"]');
+  assert.ok(row);
+  const dragData = new Map();
+  const dataTransfer = { setData: (type, value) => dragData.set(type, value), getData: type => dragData.get(type) ?? "" };
+  const dragStart = new dom.window.Event("dragstart", { bubbles: true });
+  Object.defineProperty(dragStart, "dataTransfer", { value: dataTransfer });
+  row.dispatchEvent(dragStart);
+  globalThis.CONFIG = { Item: { documentClass: { fromDropData: async ({ data }) => new GearItem(null, data._id, data.type, data) } } };
+
+  await sheet._onDropItem({ target: root.querySelector('[data-gear-slot="main"]'), dataTransfer }, { type: "Item", data: rifle.toObject() });
+  assert.equal(weight.call(actor), 29);
+  assert.equal(sheet.nativeCreates, undefined);
+  assert.equal(gearSnapshot(actor).slots.get("main"), rifle.id);
+  assert.equal(rifle.system.equipStatus, EQUIP.MAIN_HAND);
+
+  const next = await render(sheet);
+  assert.match(next.querySelector(".encumbrance").textContent, /29\s*\//);
+  assert.equal(next.querySelector('[data-gear-native] [data-item-id="Rifle"]'), null);
+  assert.equal(next.querySelectorAll('[data-item-id="Rifle"]').length, 1);
+
+  await sheet._onDropItem({ target: next.querySelector('[data-gear-slot="secondary"]') }, { type: "Item", uuid: rifle.uuid, data: rifle.toObject() });
+  assert.equal(weight.call(actor), 29);
+  assert.equal(gearSnapshot(actor).slots.get("secondary"), rifle.id);
+  assert.equal(sheet.nativeCreates, undefined);
+  await sheet.close();
+});
+
+test("Improved shows live SWADE weight even when switching sheets with a stale total", async () => {
+  const { actor, rifle, Improved, data } = await gearSheetFixture();
+  actor.calcInventoryWeight = swadeMethod("calcInventoryWeight");
+  makeGear(actor, "Other carried gear", "gear", { equipStatus: EQUIP.CARRIED, weight: 19 });
+  actor.system.details.encumbrance.value = 29;
+  const sheet = new Improved(actor);
+  const [root] = await sheet._renderInner(data());
+  sheet.activateListeners([root]);
+  const display = root.querySelector(".encumbrance .value");
+  assert.match(display.textContent, /19\s*\/\s*40\s*lb/);
+  assert.equal(actor.itemWrites.length, 0);
+  assert.equal(actor.updates.length, 0);
+
+  await sheet._onDropItem({ target: root.querySelector('[data-gear-slot="main"]') }, { type: "Item", uuid: rifle.uuid });
+  assert.equal(rifle.system.equipStatus, EQUIP.MAIN_HAND);
+  assert.match(display.textContent, /29\s*\/\s*40\s*lb/);
+  actor.system.details.encumbrance.value = 39;
+  const [rerendered] = await sheet._renderInner(data());
+  assert.match(rerendered.querySelector(".encumbrance .value").textContent, /29\s*\/\s*40\s*lb/);
+  assert.equal(actor.system.details.encumbrance.value, 39);
+  await sheet.close();
 });
 
 test("Improved shows Backpack when a Misc bag is equipped and lets old gear move into it", async () => {

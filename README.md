@@ -2,7 +2,7 @@
 
 Foundry VTT V13 / **SWADE tam olarak 5.1.0** için isteğe bağlı karakter ve NPC kağıdı. Normal NPC ve NPC Wild Card desteklenir. Powers sekmesinde dört seviyeli **Active Aether** sütunları ve sağda güçler bulunur. Resmi SWADE kağıtlarını kaldırmaz, varsayılan yapmaz ve sistem dosyalarını değiştirmez.
 
-**v0.6.4**, **Dominion Gear** compendium’ına Holster, Backpack, Ammunition Pouch ve Belt ekler. **Dominion Improved Sheet** Gear sekmesinde yeni varsayılan karakter görselini kullanır. Hedef Foundry V13 Build 351 ve SWADE 5.1.0'dır. Canlı Foundry/Forge kabul testi bekliyor.
+**v0.6.5**, **Dominion Improved Sheet** açıldığında ve eşya sürüklendiğinde Gear sekmesindeki taşıma ağırlığını tazeler. Hedef Foundry V13 Build 351 ve SWADE 5.1.0'dır. Canlı Foundry/Forge kabul testi bekliyor.
 
 ## Kurulum ve yeni karakterde deneme
 

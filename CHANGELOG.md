@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.5 — 2026-12-14
+
+- Refresh the Gear tab's carry weight with SWADE's current calculation when opening Improved Sheet and moving gear.
+- Resolve same-actor drags to the existing Item even when the drag includes a serialized copy of its data.
+
 ## 0.6.4 — 2026-12-13
 
 - Use `new_default.jpg` as the Improved Sheet's default Gear artwork.
