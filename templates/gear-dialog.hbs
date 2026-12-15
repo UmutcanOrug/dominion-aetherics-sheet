@@ -1,4 +1,21 @@
 {{#if itemName}}<p><strong>{{itemName}}</strong></p>{{/if}}
+{{#if sendGroups}}
+  <div class="da-send-to">
+    {{#each sendGroups}}{{#if options}}
+      <fieldset><legend>{{title}}</legend>
+        {{#each options}}
+          <label>
+            <input type="radio" name="gearDestination" value="{{index}}" required>
+            <i class="fa-solid fa-{{icon}}" aria-hidden="true"></i>
+            <span>{{label}}{{#if location}}<small>{{location}}</small>{{/if}}
+              {{#if swap}}<small><i class="fa-solid fa-right-left" aria-hidden="true"></i> {{localize "DA.GearSwapWith"}} {{swap}}</small>{{/if}}
+            </span>
+          </label>
+        {{/each}}
+      </fieldset>
+    {{/if}}{{/each}}
+  </div>
+{{/if}}
 {{#if quantity}}
   <div class="form-group"><label for="gear-quantity">{{localize "DA.GearMoveQuantity"}}</label><input id="gear-quantity" name="gearQuantity" type="number" min="1" max="{{maximum}}" step="1" value="{{maximum}}" required></div>
 {{/if}}

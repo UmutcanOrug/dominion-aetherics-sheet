@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 — 2026-12-15
+
+- Add **Send to** to the Improved Sheet’s Gear context menu. Choose a compatible slot, container or storage destination and split stacks up to the available capacity.
+- Swap compatible weapons by dragging or using **Send to**, including a weapon inside an equipped single-capacity Holster. Validate both placements before updating the two Items together.
+- Give the Improved Sheet a dark patterned background, higher contrast and larger labels. Keep the other sheets unchanged.
+
 ## 0.6.5 — 2026-12-14
 
 - Refresh the Gear tab's carry weight with SWADE's current calculation when opening Improved Sheet and moving gear.

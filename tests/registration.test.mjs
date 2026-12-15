@@ -56,6 +56,17 @@ test("registration is opt-in for characters and NPCs and preserves all official 
   game.system.version="5.2.0"; callbacks.get("init")(); assert.equal(registrations.length,2);
 });
 
+test("Improved Sheet attaches to SWADE's ApplicationV1 item context menu", async () => {
+  const { registrations, events } = await boot("gear-context");
+  const Improved = registrations[1][2];
+  const sheet = new Improved();
+  const entries = [{ name: "SWADE.Ed" }];
+  sheet._dominionGear = { addContextEntry: options => options.push({ name: "DA.GearSendTo" }) };
+  events.get(`get${Improved.name}EntryContext`)(sheet, entries);
+  assert.equal(entries.at(-1).name, "DA.GearSendTo");
+  assert.ok(!events.has("getCharacterSheetEntryContext"));
+});
+
 test("ready and registry changes reconcile NPC Extras and unlinked NPC Wild Cards independently",async()=>{
   const {values,callbacks,settings,events}=await boot("npc-reconciliation",[element("H",[source()]),element("O")]);
   const npc=new Actor("Actor.NPC");npc.type="npc";npc.system.wildcard=false;

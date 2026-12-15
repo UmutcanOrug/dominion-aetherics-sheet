@@ -91,6 +91,9 @@ function registerSheet() {
   SheetClass = createDominionSheet(Base, services);
   foundry.applications.apps.DocumentSheetConfig.registerSheet(CONFIG.Actor.documentClass, ID, SheetClass, { types: [...SUPPORTED_ACTOR_TYPES], makeDefault: false, label: "DA.Title" });
   const ImprovedSheet = createImprovedSheet(SheetClass);
+  Hooks.on("getDominionImprovedSheetEntryContext", (sheet, entries) => {
+    sheet._dominionGear?.addContextEntry(entries);
+  });
   foundry.applications.apps.DocumentSheetConfig.registerSheet(CONFIG.Actor.documentClass, ID, ImprovedSheet, { types: [...SUPPORTED_ACTOR_TYPES], makeDefault: false, label: "DA.ImprovedTitle" });
   game.modules.get(ID).api = Object.freeze({
     openElementManager: services.openManager,

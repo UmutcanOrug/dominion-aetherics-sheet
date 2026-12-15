@@ -8,7 +8,7 @@ const change = (actor, operation) => {
 };
 const fail = (key, data) => { throw new Error(t(key, data)); };
 const placementPath = `${GEAR_FLAG}.placement`;
-const samePlace = (a, b) => a?.kind === b.kind && (a.id ?? null) === (b.id ?? null);
+const samePlace = (a, b) => a?.kind === b?.kind && (a?.id ?? null) === (b?.id ?? null);
 const placementData = p => ({ kind: p.kind, id: p.id ?? null });
 const readableItem = item => t("GearMissingItem", { name: item?.name ?? "" });
 
@@ -40,8 +40,15 @@ function validateDestination(snapshot, item, destination, amount) {
   if (rules.types.length && !rules.types.includes(item.type)) fail("GearWrongCategory", { name: parent.name });
 }
 
-/** Compute placement and capacity changes before writing any documents. */
-export function planGearMove(snapshot, item, destination, amount = quantity(item), copy = false) {
+function remainingCapacity(snapshot, id) {
+  const parent = snapshot.items.get(id);
+  const { maxQuantity } = containerRules(parent, snapshot.placements.get(id));
+  if (maxQuantity == null) return Infinity;
+  const children = childrenOf(snapshot.placements, "container", id);
+  return maxQuantity - children.reduce((sum, child) => sum + quantity(snapshot.items.get(child)), 0);
+}
+
+function planSingleMove(snapshot, item, destination, amount, copy = false) {
   const total = quantity(item), partial = !copy && amount < total;
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > total) fail("GearBadQuantity");
   // An installed magazine or embedded grant has a single owner. It cannot be split into two independent stacks.
@@ -54,12 +61,8 @@ export function planGearMove(snapshot, item, destination, amount = quantity(item
   const placements = new Map(snapshot.placements);
   const incomingId = copy || partial ? Symbol("new gear") : item.id;
   placements.set(incomingId, placementData(destination));
-  if (destination.kind === "container") {
-    const parent = snapshot.items.get(destination.id);
-    const { maxQuantity } = containerRules(parent, placements.get(parent.id));
-    const current = childrenOf(snapshot.placements, "container", parent.id);
-    const count = current.reduce((sum, id) => sum + quantity(snapshot.items.get(id)), 0);
-    if (maxQuantity != null && count + amount > maxQuantity) fail("GearQuantityLimit", { name: parent.name });
+  if (destination.kind === "container" && amount > remainingCapacity(snapshot, destination.id)) {
+    fail("GearQuantityLimit", { name: snapshot.items.get(destination.id).name });
   }
 
   const carried = id => {
@@ -80,6 +83,68 @@ export function planGearMove(snapshot, item, destination, amount = quantity(item
     }
   }
   return { updates, partial, status };
+}
+
+function weaponOccupant(snapshot, destination) {
+  const { slots, items, placements } = snapshot;
+  if (destination.kind === "slot") return items.get(slots.get(destination.id));
+  // A worn single-weapon holster is also a destination when it is a physical Item.
+  if (destination.kind !== "container" || slots.get("holster") !== destination.id) return;
+  const contents = childrenOf(placements, "container", destination.id);
+  if (contents.length === 1 && remainingCapacity(snapshot, destination.id) === 0) return items.get(contents[0]);
+}
+
+/** Validate both sides of a swap against the final hand layout, then write them together. */
+export function planGearMove(snapshot, item, destination, amount = quantity(item), copy = false) {
+  const source = snapshot.placements.get(item.id);
+  const canSwap = !copy && item.type === "weapon" && quantity(item) === 1 && amount === 1 &&
+    (source?.kind === "slot" || source?.kind === "container") && !samePlace(source, destination);
+  const other = canSwap && weaponOccupant(snapshot, destination);
+  if (other?.type !== "weapon" || quantity(other) !== 1) {
+    return planSingleMove(snapshot, item, destination, amount, copy);
+  }
+
+  const slots = new Map(snapshot.slots);
+  const placements = new Map(snapshot.placements);
+  placements.delete(item.id);
+  placements.delete(other.id);
+  if (source.kind === "slot") slots.set(source.id, other.id);
+  if (destination.kind === "slot") slots.set(destination.id, item.id);
+  const swapped = { ...snapshot, slots, placements };
+  const incoming = planSingleMove(swapped, item, destination, 1);
+  const outgoing = planSingleMove(swapped, other, source, 1);
+  return { ...incoming, updates: [...incoming.updates, ...outgoing.updates], swapId: other.id };
+}
+
+/** Offer the same live targets as the sheet, including partial stacks that fit. */
+export function gearDestinations(snapshot, item) {
+  const { placements, items, storages } = snapshot;
+  const source = placements.get(item.id);
+  const choices = [];
+  function offer(destination) {
+    if (samePlace(source, destination)) return;
+    const total = quantity(item);
+    let maximum = destination.kind === "slot" ? 1 : total;
+    if (destination.kind === "container" && total > 1) {
+      maximum = Math.min(total, remainingCapacity(snapshot, destination.id));
+    }
+    try {
+      const { swapId } = planGearMove(snapshot, item, destination, maximum);
+      choices.push({ destination, maximum, source, swapId, parent: destination.kind === "container" ? placements.get(destination.id) : null });
+    } catch {
+      // Occupied, incompatible or cyclic targets cannot be selected.
+    }
+  }
+  for (const id of compatibleSlots(item)) offer({ kind: "slot", id });
+  for (const [id, placement] of placements) {
+    if (id === item.id || !containerRules(items.get(id), placement).enabled) continue;
+    let root = placement;
+    while (root?.kind === "container") root = placements.get(root.id);
+    if (root?.kind === "storage" || root?.kind === "slot") offer({ kind: "container", id });
+  }
+  for (const { id } of storages) offer({ kind: "storage", id });
+  if (source || item.system.equipStatus !== EQUIP.STORED) offer(UNASSIGNED);
+  return choices;
 }
 
 function copySource(item, amount, status, destination) {
@@ -112,11 +177,16 @@ async function createPlaced(actor, item, amount, status, destination, create) {
   }
 }
 
-export function moveGear(actor, itemId, destination, amount) {
+export function moveGear(actor, itemId, destination, amount, choice) {
   return change(actor, async () => {
     const item = getOwnedItem(actor, itemId), total = quantity(item);
     if (amount != null && amount < total && rawChildren(actor, item.id).length) fail("GearCannotSplit");
-    const plan = planGearMove(gearSnapshot(actor), item, destination, amount);
+    const snapshot = gearSnapshot(actor);
+    const plan = planGearMove(snapshot, item, destination, amount);
+    if (choice && (!samePlace(choice.source, snapshot.placements.get(itemId)) || choice.swapId !== plan.swapId ||
+      destination.kind === "container" && !samePlace(choice.parent, snapshot.placements.get(destination.id)))) {
+      fail("GearReviewChanged");
+    }
     if (!plan.partial) return plan.updates.length ? actor.updateEmbeddedDocuments("Item", plan.updates) : [];
     await actor.updateEmbeddedDocuments("Item", [{ _id: item.id, "system.quantity": total - amount }]);
     try {

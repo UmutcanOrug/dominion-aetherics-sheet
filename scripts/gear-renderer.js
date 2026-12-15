@@ -2,7 +2,7 @@ import { ROOT, report, t } from "./constants.js";
 import { imagePath } from "./images.js";
 import { EQUIP, FORMER_BACKPACK, SLOTS, UNASSIGNED, compatibleSlots, containerRules, contentsOf, gearFlags, gearSnapshot, isAmmunition, isGear, isUtilitySlot, itemWeight, quantity, rawChildren, slotLabel } from "./services/gear-state.js";
 import { applyGearSuggestions, importGear, moveGear, planGearMove, saveGearArt, storeLegacyGear, suggestLegacyGear } from "./services/inventory-placement.js";
-import { chooseQuantity, configureGear, editGearFraming, editStorage, removeContainer } from "./apps/gear-dialogs.js";
+import { chooseQuantity, configureGear, editGearFraming, editStorage, removeContainer, sendGear } from "./apps/gear-dialogs.js";
 
 export const DEFAULT_GEAR_ART = `${ROOT}/assets/new_default.jpg`;
 const GEAR_DRAG_TYPE = "application/x-dominion-gear";
@@ -153,6 +153,29 @@ export class GearRenderer {
   filter() {
     const query = this.query.trim().toLocaleLowerCase();
     for (const row of this.root.querySelectorAll("[data-gear-search]")) row.hidden = !!query && !row.dataset.gearSearch.toLocaleLowerCase().includes(query);
+  }
+
+  addContextEntry(entries) {
+    if (!this.sheet.isEditable || !this.root || entries.some(entry => entry.name === "DA.GearSendTo")) return;
+    const gearAt = row => {
+      if (!this.sheet.isEditable || !this.root?.contains(row)) return;
+      const item = this.actor.items.get(row.dataset.itemId);
+      if (isGear(item)) return item;
+    };
+    const edit = entries.findIndex(entry => entry.name === "SWADE.Ed");
+    entries.splice(edit + 1, 0, {
+      name: "DA.GearSendTo",
+      icon: '<i class="fa-solid fa-arrow-right-to-bracket"></i>',
+      condition: row => !!gearAt(row),
+      callback: async row => {
+        const item = gearAt(row);
+        if (!item) return;
+        try {
+          await sendGear(this.actor, item);
+          this.refreshCarryWeight();
+        } catch (error) { report(error); }
+      }
+    });
   }
 
   async action(button) {

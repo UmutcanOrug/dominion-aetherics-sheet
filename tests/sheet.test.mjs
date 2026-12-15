@@ -279,6 +279,49 @@ test("dropping gear on an occupied carrier slot uses its contents without taking
   await sheet.close();
 });
 
+test("Send to extends the editable Gear menu, supports cancellation and shows the swap partner", async () => {
+  const { actor, backpack, rifle, other, Improved, data } = await gearSheetFixture();
+  await moveGear(actor, backpack.id, { kind: "slot", id: "backpack" });
+  await moveGear(actor, other.id, { kind: "slot", id: "holster" });
+  game.user.isGM = false;
+  const sheet = new Improved(actor);
+  const [root] = await sheet._renderInner(data());
+  sheet.activateListeners([root]);
+  const entries = [{ name: "SWADE.Ed" }, { name: "SWADE.Duplicate" }, { name: "SWADE.Del" }];
+  sheet._dominionGear.addContextEntry(entries);
+  sheet._dominionGear.addContextEntry(entries);
+  assert.deepEqual(entries.map(entry => entry.name), ["SWADE.Ed", "DA.GearSendTo", "SWADE.Duplicate", "SWADE.Del"]);
+  const send = entries[1];
+  const rifleRow = root.querySelector('[data-gear-native] [data-item-id="Rifle"]');
+  assert.equal(send.condition(rifleRow), true);
+  assert.equal(send.condition(root.querySelector(".da-power")), false);
+  const rendered = [];
+  let target = null;
+  foundry.applications.api = { DialogV2: { wait: async options => {
+    const form = document.createElement("form");
+    form.innerHTML = options.content;
+    rendered.push(form);
+    if (!target) return null;
+    const label = [...form.querySelectorAll("label")].find(entry => entry.textContent.trim().startsWith(target));
+    label.querySelector("input").checked = true;
+    return options.buttons[0].callback(null, { form });
+  } } };
+  await send.callback(rifleRow);
+  assert.equal(rifle.system.equipStatus, EQUIP.STORED);
+  assert.match(rendered[0].textContent, /Backpack/);
+  target = "Main Hand";
+  await send.callback(rifleRow);
+  assert.equal(rifle.system.equipStatus, EQUIP.MAIN_HAND);
+  const holster = root.querySelector('[data-gear-slot="holster"]');
+  await send.callback(holster);
+  assert.match(rendered.at(-1).textContent, /Swap with Rifle/);
+  assert.equal(gearSnapshot(actor).slots.get("main"), other.id);
+  assert.equal(gearSnapshot(actor).slots.get("holster"), rifle.id);
+  sheet.isEditable = false;
+  assert.equal(send.condition(rifleRow), false);
+  await sheet.close();
+});
+
 test("starter gear imports into its configured slots and a worn holster holds one weapon", async () => {
   const { actor, rifle, other, Improved, data } = await gearSheetFixture();
   const sources = JSON.parse(await fs.readFile("pack-sources/starter-gear.json", "utf8"));
@@ -310,6 +353,15 @@ test("starter gear imports into its configured slots and a worn holster holds on
   assert.deepEqual(gearSnapshot(actor).placements.get(rifle.id), { kind: "container", id: holsterId });
   await assert.rejects(moveGear(actor, other.id, { kind: "container", id: holsterId }), /GearQuantityLimit/);
   await assert.rejects(moveGear(actor, "Magazines", { kind: "container", id: holsterId }), /GearWrongCategory/);
+  await moveGear(actor, other.id, { kind: "slot", id: "main" });
+  const main = root.querySelector('[data-gear-slot="main"]');
+  await sheet._onDropItem({ target: main }, { document: rifle });
+  assert.equal(gearSnapshot(actor).slots.get("main"), rifle.id);
+  assert.deepEqual(gearSnapshot(actor).placements.get(other.id), { kind: "container", id: holsterId });
+  await sheet._onDropItem({ target: holster }, { document: rifle });
+  assert.equal(gearSnapshot(actor).slots.get("main"), other.id);
+  assert.deepEqual(gearSnapshot(actor).placements.get(rifle.id), { kind: "container", id: holsterId });
+  assert.equal(gearSnapshot(actor).slots.get("holster"), holsterId);
   await sheet.close();
 });
 
@@ -635,16 +687,24 @@ test("four ordered Active Aether columns retain the separate Power area and allo
 test("clicking a locked higher Aether lists its inactive prerequisites before one confirmed write", async () => {
   const { services, actor } = setupDOM();
   await services.registry.save({ id: "C", name: "Clay <safe>", level: 2, prerequisites: { mode: "all", ids: ["H", "O"] }, passives: [], effects: [] });
-  let options, answer;
-  foundry.applications.api = { DialogV2: { confirm: config => { options = config; return new Promise(resolve => { answer = resolve; }); } } };
+  const opened = Promise.withResolvers(), answer = Promise.withResolvers();
+  foundry.applications.api = { DialogV2: { confirm: config => { opened.resolve(config); return answer.promise; } } };
   const Sheet = createDominionSheet(OfficialSheet, services), sheet = new Sheet(actor);
   const root = (await sheet._renderInner(dataFor(actor)))[0]; sheet.activateListeners([root]);
-  root.querySelector('[data-element-id="C"]').click(); await new Promise(resolve => setTimeout(resolve, 10));
+  root.querySelector('[data-element-id="C"]').click();
+  const options = await opened.promise;
   assert.ok(options); assert.match(options.content, /Clay &lt;safe&gt;/); assert.doesNotMatch(options.content, /<safe>/);
   const dialog = document.createElement("div"); dialog.innerHTML = options.content;
   assert.deepEqual([...dialog.querySelectorAll('li')].map(node => node.textContent.trim()), ["H · Level 1", "O · Level 1"]);
   assert.equal(options.modal, true); assert.equal(options.rejectClose, false); assert.equal(actor.updates.length, 0);
-  answer(true); await new Promise(resolve => setTimeout(resolve, 15));
+  const completed = Promise.withResolvers();
+  const activate = services.selections.activate.bind(services.selections);
+  services.selections.activate = (...args) => {
+    completed.resolve(activate(...args));
+    return completed.promise;
+  };
+  answer.resolve(true);
+  await completed.promise;
   assert.deepEqual(services.selections.get(actor), ["H", "O", "C"]); assert.equal(actor.updates.length, 1);
   await sheet.close();
 });
@@ -673,11 +733,13 @@ test("missing Actor prerequisites are named without a confirmation or partial ac
 test("rapid repeated activation requests share one pending confirmation", async () => {
   const { services, actor } = setupDOM();
   await services.registry.save({ id: "C", name: "Clay", level: 2, prerequisites: { mode: "all", ids: ["H"] }, passives: [], effects: [] });
-  let confirms = 0, answer;
-  foundry.applications.api = { DialogV2: { confirm: () => { confirms++; return new Promise(resolve => { answer = resolve; }); } } };
-  const first = toggleAetherWithPrompt(services, actor, "C"); await new Promise(resolve => setTimeout(resolve, 5));
+  let confirms = 0;
+  const opened = Promise.withResolvers(), answer = Promise.withResolvers();
+  foundry.applications.api = { DialogV2: { confirm: () => { confirms++; opened.resolve(); return answer.promise; } } };
+  const first = toggleAetherWithPrompt(services, actor, "C");
+  await opened.promise;
   await toggleAetherWithPrompt(services, actor, "C"); assert.equal(confirms, 1);
-  answer(true); await first; assert.equal(actor.updates.length, 1);
+  answer.resolve(true); await first; assert.equal(actor.updates.length, 1);
 });
 
 test("already-satisfied prerequisites activate directly and deactivation still cascades", async () => {

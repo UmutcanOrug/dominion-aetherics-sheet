@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ID } from "../scripts/constants.js";
 import { EQUIP, FORMER_BACKPACK, UNASSIGNED, contentsOf, gearFlags, gearSnapshot, storageList } from "../scripts/services/gear-state.js";
-import { applyGearSuggestions, deleteGear, deleteStorage, importGear, moveGear, saveGearArt, saveGearConfig, saveStorage, storeLegacyGear, suggestLegacyGear } from "../scripts/services/inventory-placement.js";
+import { applyGearSuggestions, deleteGear, deleteStorage, gearDestinations, importGear, moveGear, saveGearArt, saveGearConfig, saveStorage, storeLegacyGear, suggestLegacyGear } from "../scripts/services/inventory-placement.js";
 import { setup } from "./helpers.mjs";
 import { GearActor, GearItem, makeGear, nativeEquip, swadeMethod, swadePhysicalPreUpdate } from "./gear-fixture.mjs";
 
@@ -50,6 +50,69 @@ test("hand, holster, shield and occupied slot transitions use native SWADE state
   await assert.rejects(moveGear(actor, rifle.id, slot("main")), /GearBothHands/);
   await moveGear(actor, shield.id, UNASSIGNED); await moveGear(actor, rifle.id, slot("main"));
   assert.equal(rifle.system.equipStatus, EQUIP.TWO_HANDS); assert.equal(actor.items.length, 7);
+});
+
+test("weapon swaps move both original Items in one write and preserve carried weight", async () => {
+  const { actor, rifle } = boot();
+  const pistol = makeGear(actor, "Pistol", "weapon", { weight: 2 });
+  await moveGear(actor, rifle.id, slot("main"));
+  await moveGear(actor, pistol.id, slot("holster"));
+  const writes = actor.itemWrites.length;
+  await moveGear(actor, pistol.id, slot("main"));
+  assert.equal(actor.itemWrites.length, writes + 1);
+  assert.equal(actor.itemWrites.at(-1).length, 2);
+  assert.deepEqual(place(rifle), slot("holster"));
+  assert.equal(rifle.system.equipStatus, EQUIP.CARRIED);
+  assert.equal(pistol.system.equipStatus, EQUIP.MAIN_HAND);
+  assert.equal(rifle.system.currentShots, 12);
+  assert.equal(weight.call(actor), 12);
+  await moveGear(actor, rifle.id, slot("off"));
+  await moveGear(actor, rifle.id, slot("main"));
+  assert.equal(pistol.system.equipStatus, EQUIP.OFF_HAND);
+  assert.equal(rifle.system.equipStatus, EQUIP.MAIN_HAND);
+  assert.equal(weight.call(actor), 12);
+});
+
+test("swaps reject incompatible return slots and two-handed conflicts before either Item moves", async () => {
+  const { actor, rifle } = boot();
+  const pistol = makeGear(actor, "Pistol", "weapon", {}, { slots: ["main"] });
+  await moveGear(actor, rifle.id, slot("holster"));
+  await moveGear(actor, pistol.id, slot("main"));
+  await assert.rejects(moveGear(actor, rifle.id, slot("main")), /GearIncompatibleSlot/);
+  assert.equal(actor.itemWrites.length, 2);
+  assert.deepEqual(place(rifle), slot("holster"));
+  assert.deepEqual(place(pistol), slot("main"));
+  await saveGearConfig(actor, pistol.id, { slots: ["main", "holster"], twoHands: false, container: { enabled: false, types: [] } });
+  await saveGearConfig(actor, rifle.id, { slots: ["main", "holster"], twoHands: true, container: { enabled: false, types: [] } });
+  const shield = makeGear(actor, "Shield", "shield");
+  await moveGear(actor, shield.id, slot("off"));
+  await assert.rejects(moveGear(actor, rifle.id, slot("main")), /GearBothHands/);
+  assert.ok(!gearDestinations(gearSnapshot(actor), rifle).some(choice => choice.destination.id === "main"));
+  await moveGear(actor, shield.id, UNASSIGNED);
+  await moveGear(actor, rifle.id, slot("main"));
+  assert.equal(rifle.system.equipStatus, EQUIP.TWO_HANDS);
+  assert.deepEqual(place(pistol), slot("holster"));
+});
+
+test("Send to lists only available destinations, caps partial stacks and rechecks stale choices", async () => {
+  const { actor, rifle, bag, vest, magazines } = boot();
+  await saveGearConfig(actor, vest.id, { ...config(["torso"], { types: ["gear"], maxQuantity: 2 }), twoHands: false });
+  await moveGear(actor, vest.id, slot("torso"));
+  await moveGear(actor, bag.id, slot("backpack"));
+  await saveStorage(actor, null, "Depot");
+  const choices = gearDestinations(gearSnapshot(actor), rifle);
+  assert.ok(choices.some(choice => choice.destination.id === bag.id));
+  assert.ok(choices.some(choice => choice.destination.id === "storage1"));
+  assert.ok(!choices.some(choice => choice.destination.id === vest.id));
+  const option = gearDestinations(gearSnapshot(actor), magazines).find(choice => choice.destination.id === vest.id);
+  assert.equal(option.maximum, 2);
+  await moveGear(actor, magazines.id, option.destination, option.maximum, option);
+  assert.equal(magazines.system.quantity, 1);
+  assert.ok(!gearDestinations(gearSnapshot(actor), magazines).some(choice => choice.destination.id === vest.id));
+  const oldBag = choices.find(choice => choice.destination.id === bag.id);
+  await moveGear(actor, bag.id, UNASSIGNED);
+  await assert.rejects(moveGear(actor, rifle.id, oldBag.destination, 1, oldBag), /GearReviewChanged/);
+  assert.equal(place(rifle), undefined);
 });
 
 test("SWADE ammunition cannot fill equipment slots, while stacks still fit in configured carriers", async () => {
